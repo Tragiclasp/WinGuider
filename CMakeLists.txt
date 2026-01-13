@@ -14,12 +14,31 @@ find_package(Qt6 COMPONENTS
         Widgets
         REQUIRED)
 
-add_executable(WinGuider main.cpp)
+set(TS_FILES ${CMAKE_SOURCE_DIR}/Translation/zh_cn.ts ${CMAKE_SOURCE_DIR}/Translation/en_us.ts)
+set(SOURCES
+        UI/MainWindow/MainWindow.h UI/MainWindow/MainWindow.cpp UI/MainWindow/MainWindow.ui
+)
+
+find_program(LUPDATE_EXECUTABLE lupdate)
+find_program(LRELEASE_EXECUTABLE lrelease)
+
+add_executable(WinGuider
+        Application.cpp
+        ${SOURCES}
+)
 target_link_libraries(WinGuider
         Qt::Core
         Qt::Gui
         Qt::Widgets
 )
+foreach (ts_file ${TS_FILES})
+    execute_process(
+            COMMAND ${LUPDATE_EXECUTABLE} -recursive ${CMAKE_SOURCE_DIR} -ts ${ts_file}
+    )
+    execute_process(
+            COMMAND ${LRELEASE_EXECUTABLE} ${ts_file}
+    )
+endforeach ()
 
 if (WIN32 AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     set(DEBUG_SUFFIX)
