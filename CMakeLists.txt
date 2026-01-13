@@ -18,10 +18,8 @@ find_program(LRELEASE_EXECUTABLE lrelease)
 set(CORE
         Core/WinOperation/WinOperation.h Core/WinOperation/WinOperation.cpp
         Core/Language/Language.h Core/Language/Language.cpp
-        Core/HttpService/HttpService.cpp
-        Core/HttpService/HttpService.h
-        Core/HttpService/AIService/AIService.h
-        Core/HttpService/AIService/AIService.cpp
+        Core/HttpService/HttpService.cpp Core/HttpService/HttpService.h
+        Core/HttpService/AIService/AIService.h Core/HttpService/AIService/AIService.cpp
 )
 set(TS_FILES
         Translation/zh_cn.ts
