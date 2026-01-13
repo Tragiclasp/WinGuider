@@ -2,7 +2,7 @@
 #ifndef WINGUIDER_LANGUAGE_H
 #define WINGUIDER_LANGUAGE_H
 
-namespace WinGuider::Language {
+namespace WinGuider::Core::Language {
 
 }
 

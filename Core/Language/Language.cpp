@@ -1,5 +1,5 @@
 #include "Language.h"
 
-namespace WinGuider::Language {
+namespace WinGuider::Core::Language {
 
 }

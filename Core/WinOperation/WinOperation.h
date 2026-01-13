@@ -2,7 +2,7 @@
 #ifndef WINGUIDER_WINOPERATION_H
 #define WINGUIDER_WINOPERATION_H
 
-namespace WinGuider::Core {
+namespace WinGuider::Core::WinOperation {
 
 }
 

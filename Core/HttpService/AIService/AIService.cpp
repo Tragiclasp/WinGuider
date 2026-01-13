@@ -1,5 +1,5 @@
 #include "AIService.h"
 
-namespace WinGuider::HttpService {
+namespace WinGuider::Core::HttpService {
 
 }

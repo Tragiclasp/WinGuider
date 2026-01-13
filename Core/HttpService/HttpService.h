@@ -2,7 +2,7 @@
 #ifndef WINGUIDER_HTTPSERVICE_H
 #define WINGUIDER_HTTPSERVICE_H
 
-namespace WinGuider::HttpService {
+namespace WinGuider::Core::HttpService {
 
 }
 
