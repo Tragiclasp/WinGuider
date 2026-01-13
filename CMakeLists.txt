@@ -5,7 +5,6 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
-
 set(CMAKE_PREFIX_PATH "D:\\Kits\\Qt\\6.10.1\\mingw_64")
 
 find_package(Qt6 COMPONENTS
@@ -13,15 +12,20 @@ find_package(Qt6 COMPONENTS
         Gui
         Widgets
         REQUIRED)
-
-set(TS_FILES ${CMAKE_SOURCE_DIR}/Translation/zh_cn.ts ${CMAKE_SOURCE_DIR}/Translation/en_us.ts)
-set(SOURCES
-        UI/MainWindow/MainWindow.h UI/MainWindow/MainWindow.cpp UI/MainWindow/MainWindow.ui
-)
-
 find_program(LUPDATE_EXECUTABLE lupdate)
 find_program(LRELEASE_EXECUTABLE lrelease)
 
+set(CORE
+)
+set(TS_FILES
+        Translation/zh_cn.ts
+        Translation/en_us.ts
+)
+set(UI
+        UI/MainWindow/MainWindow.h UI/MainWindow/MainWindow.cpp UI/MainWindow/MainWindow.ui
+)
+
+set(SOURCES ${CORE} ${UI})
 add_executable(WinGuider
         Application.cpp
         ${SOURCES}
@@ -31,12 +35,13 @@ target_link_libraries(WinGuider
         Qt::Gui
         Qt::Widgets
 )
+
 foreach (ts_file ${TS_FILES})
     execute_process(
-            COMMAND ${LUPDATE_EXECUTABLE} -recursive ${CMAKE_SOURCE_DIR} -ts ${ts_file}
+            COMMAND ${LUPDATE_EXECUTABLE} -recursive ${CMAKE_SOURCE_DIR} -ts ${CMAKE_SOURCE_DIR}/${ts_file}
     )
     execute_process(
-            COMMAND ${LRELEASE_EXECUTABLE} ${ts_file}
+            COMMAND ${LRELEASE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/${ts_file}
     )
 endforeach ()
 
