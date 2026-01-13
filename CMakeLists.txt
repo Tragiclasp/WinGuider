@@ -16,6 +16,7 @@ find_program(LUPDATE_EXECUTABLE lupdate)
 find_program(LRELEASE_EXECUTABLE lrelease)
 
 set(CORE
+        Core/Core.h Core/Core.cpp
         Core/WinOperation/WinOperation.h Core/WinOperation/WinOperation.cpp
         Core/Language/Language.h Core/Language/Language.cpp
         Core/HttpService/HttpService.cpp Core/HttpService/HttpService.h

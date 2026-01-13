@@ -4,7 +4,7 @@
 
 #include "../HttpService.h"
 
-namespace WinGuider::Core::HttpService {
+namespace WinGuider::Core::HttpService::AIService {
 
 }
 
