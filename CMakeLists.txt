@@ -16,6 +16,8 @@ find_program(LUPDATE_EXECUTABLE lupdate)
 find_program(LRELEASE_EXECUTABLE lrelease)
 
 set(CORE
+        Core/WinOperation/WinOperation.h
+        Core/WinOperation/WinOperation.cpp
 )
 set(TS_FILES
         Translation/zh_cn.ts
@@ -25,7 +27,8 @@ set(UI
         UI/MainWindow/MainWindow.h UI/MainWindow/MainWindow.cpp UI/MainWindow/MainWindow.ui
 )
 
-set(SOURCES ${CORE} ${UI})
+set(SOURCES ${CORE} ${UI}
+        Core/WinOperation/WinOperation.cpp)
 add_executable(WinGuider
         Application.cpp
         ${SOURCES}
