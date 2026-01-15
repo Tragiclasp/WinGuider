@@ -268,7 +268,3 @@ namespace WinGuider::Core::Test {
         return QCoreApplication::exec();
     }
 }
-
-int main(int argc, char *argv[]) {
-    return WinGuider::Core::Test::HttpServiceTest(argc, argv);
-}
