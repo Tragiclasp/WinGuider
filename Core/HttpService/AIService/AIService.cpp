@@ -8,7 +8,3 @@ namespace WinGuider::Core::HttpService::AIService::Test {
         return 0;
     }
 }
-
-int main(int argc, char *argv[]) {
-    return WinGuider::Core::HttpService::AIService::Test::AIServiceTest(argc, argv);
-}
