@@ -1,6 +1,6 @@
 #include <QApplication>
 
-#include "UI/MainWindow/MainWindow.h"
+#include "MainWindow.h"
 
 namespace WinGuider {
     int exec(int& argc, char *argv[]) {

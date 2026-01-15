@@ -1,4 +1,4 @@
-#include "HttpService.h"
+#include "../Header/HttpService.h"
 
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkRequest>
@@ -56,6 +56,39 @@ namespace WinGuider::Core::HttpService {
         HttpResponse resp;
         QNetworkRequest req(url);
         req.setHeader(QNetworkRequest::ContentTypeHeader, contentType);
+        QNetworkReply *reply = m_manager->post(req, body);
+
+        QEventLoop loop;
+        QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+
+        QTimer timer;
+        timer.setSingleShot(true);
+        QObject::connect(&timer, &QTimer::timeout, [&]() {
+            reply->abort();
+            loop.quit();
+        });
+        timer.start(timeoutMs);
+
+        loop.exec();
+
+        resp.networkError = reply->error();
+        resp.errorString = reply->errorString();
+        resp.statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        resp.data = reply->readAll();
+
+        reply->deleteLater();
+        return resp;
+    }
+
+    HttpResponse HttpService::postSyncWithHeaders(const QUrl &url, const QByteArray &body,
+                                                  const QHash<QByteArray, QByteArray> &headers,
+                                                  const QByteArray &contentType, const int timeoutMs) {
+        HttpResponse resp;
+        QNetworkRequest req(url);
+        req.setHeader(QNetworkRequest::ContentTypeHeader, contentType);
+        for (auto it = headers.constBegin(); it != headers.constEnd(); ++it) {
+            req.setRawHeader(it.key(), it.value());
+        }
         QNetworkReply *reply = m_manager->post(req, body);
 
         QEventLoop loop;
@@ -168,6 +201,35 @@ namespace WinGuider::Core::HttpService {
         QObject::connect(reply, &QNetworkReply::finished, t, &QTimer::stop);
         QObject::connect(reply, &QNetworkReply::finished, t, [&t] {
             delete t;
+        });
+        t->start(timeoutMs);
+        return id;
+    }
+
+    HttpService::RequestId HttpService::postAsyncWithHeaders(const QUrl &url, const QByteArray &body,
+                                                              const QHash<QByteArray, QByteArray> &headers,
+                                                              const QByteArray &contentType, const int timeoutMs) {
+        QNetworkRequest req(url);
+        req.setHeader(QNetworkRequest::ContentTypeHeader, contentType);
+        for (auto it = headers.constBegin(); it != headers.constEnd(); ++it) {
+            req.setRawHeader(it.key(), it.value());
+        }
+        QNetworkReply *reply = m_manager->post(req, body);
+        const RequestId id = m_nextRequestId++;
+        m_pendingRequests.insert(reply, id);
+
+        auto *t = new QTimer(reply);
+        t->setSingleShot(true);
+        QObject::connect(t, &QTimer::timeout, reply, [reply]() { reply->abort(); });
+        QObject::connect(reply, &QNetworkReply::finished, t, &QTimer::stop);
+        QObject::connect(reply, &QNetworkReply::finished, t, [&t] {
+            delete t;
+        });
+        // 支持流式读取：将 reply 的 readyRead 事件按 request id 分发
+        QObject::connect(reply, &QNetworkReply::readyRead, [this, reply, id] {
+            const QByteArray chunk = reply->readAll();
+            if (!chunk.isEmpty())
+                emit rawReplyReady(id, chunk);
         });
         t->start(timeoutMs);
         return id;

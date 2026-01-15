@@ -30,6 +30,11 @@ namespace WinGuider::Core::HttpService {
 		HttpResponse postSync(const QUrl &url, const QByteArray &body,
 		                      const QByteArray &contentType = "application/json", int timeoutMs = 30000);
 
+		// 支持自定义原始头的同步 POST（用于设置 Authorization 等）
+		HttpResponse postSyncWithHeaders(const QUrl &url, const QByteArray &body,
+		                                const QHash<QByteArray, QByteArray> &headers,
+		                                const QByteArray &contentType = "application/json", int timeoutMs = 30000);
+
 		HttpResponse putSync(const QUrl &url, const QByteArray &body,
 		                     const QByteArray &contentType = "application/json", int timeoutMs = 30000);
 
@@ -41,7 +46,12 @@ namespace WinGuider::Core::HttpService {
 		RequestId getAsync(const QUrl &url, int timeoutMs = 30000);
 
 		RequestId postAsync(const QUrl &url, const QByteArray &body, const QByteArray &contentType = "application/json",
-		                    int timeoutMs = 30000);
+						int timeoutMs = 30000);
+
+		// 异步 POST，支持自定义原始头
+		RequestId postAsyncWithHeaders(const QUrl &url, const QByteArray &body,
+						      const QHash<QByteArray, QByteArray> &headers,
+						      const QByteArray &contentType = "application/json", int timeoutMs = 30000);
 
 		RequestId putAsync(const QUrl &url, const QByteArray &body, const QByteArray &contentType = "application/json",
 		                   int timeoutMs = 30000);
@@ -50,6 +60,9 @@ namespace WinGuider::Core::HttpService {
 
 	signals:
 		void requestFinished(RequestId id, const WinGuider::Core::HttpService::HttpResponse &resp);
+
+		// 当异步请求有可读数据（stream）时，按 request id 分发数据块
+		void rawReplyReady(RequestId id, const QByteArray &chunk);
 
 	private slots:
 		void onReplyFinished(QNetworkReply *reply);

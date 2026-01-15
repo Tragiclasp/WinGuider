@@ -11,23 +11,27 @@ find_package(Qt6 COMPONENTS
         Core
         Gui
         Widgets
+        Network
         REQUIRED)
 find_program(LUPDATE_EXECUTABLE lupdate)
 find_program(LRELEASE_EXECUTABLE lrelease)
 
+include_directories(UI/Header Core/Header)
 set(CORE
-        Core/Core.h Core/Core.cpp
-        Core/WinOperation/WinOperation.h Core/WinOperation/WinOperation.cpp
-        Core/Language/Language.h Core/Language/Language.cpp
-        Core/HttpService/HttpService.cpp Core/HttpService/HttpService.h
-        Core/HttpService/AIService/AIService.h Core/HttpService/AIService/AIService.cpp
+        Core/WinOperation/WinOperation.cpp
+        Core/Language/Language.cpp
+        Core/HttpService/HttpService.cpp
+        Core/HttpService/AIService/AIService.cpp
 )
 set(TS_FILES
         Translation/zh_cn.ts
         Translation/en_us.ts
 )
 set(UI
-        UI/MainWindow/MainWindow.h UI/MainWindow/MainWindow.cpp UI/MainWindow/MainWindow.ui
+        UI/MainWindow/MainWindow.cpp UI/MainWindow/MainWindow.ui
+        UI/ChatArea/ChatArea.cpp UI/ChatArea/ChatArea.ui
+        UI/Tools/Tools.cpp UI/Tools/Tools.ui
+        UI/Preference/Preference.cpp UI/Preference/Preference.ui
 )
 
 set(SOURCES ${CORE} ${UI})
@@ -39,6 +43,7 @@ target_link_libraries(WinGuider
         Qt::Core
         Qt::Gui
         Qt::Widgets
+        Qt::Network
 )
 
 foreach (ts_file ${TS_FILES})

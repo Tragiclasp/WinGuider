@@ -1,34 +1,90 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
-    <author/>
-    <comment/>
-    <exportmacro/>
-    <class>WinGuider::MainWindow</class>
-    <widget class="QMainWindow" name="WinGuider::MainWindow">
-        <property name="geometry">
-            <rect>
-                <x>0</x>
-                <y>0</y>
-                <width>400</width>
-                <height>300</height>
-            </rect>
-        </property>
-        <property name="windowTitle">
-            <string>MainWindow</string>
-        </property>
-        <widget class="QWidget" name="centralwidget"/>
-        <widget class="QMenuBar" name="menubar">
-            <property name="geometry">
-                <rect>
-                    <x>0</x>
-                    <y>0</y>
-                    <width>400</width>
-                    <height>17</height>
-                </rect>
-            </property>
-        </widget>
-        <widget class="QStatusBar" name="statusbar"/>
-    </widget>
-    <pixmapfunction/>
-    <connections/>
+ <class>WinGuider::MainWindow</class>
+ <widget class="QMainWindow" name="WinGuider::MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>400</width>
+    <height>300</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>MainWindow</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">/* MainWindow styles: soft background, rounded frames, modern tabs */
+    QMainWindow { background-color: #f5f7fb; }
+    QTabWidget::pane { border: 0; background: transparent; }
+    QTabBar::tab { background: #ffffff; border: 1px solid #e1e6ee; padding: 8px 16px; border-top-left-radius:6px; border-top-right-radius:6px; margin-right:4px; }
+    QTabBar::tab:selected { background: #eaf2ff; border-color: #9fc3ff; }
+    QFrame { background: #ffffff; border-radius: 8px; border: 1px solid #e6edf5; padding: 12px; }
+            </string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="verticalLayout">
+    <item>
+     <widget class="QTabWidget" name="tabWidget">
+      <property name="tabPosition">
+       <enum>QTabWidget::TabPosition::North</enum>
+      </property>
+      <property name="currentIndex">
+       <number>2</number>
+      </property>
+      <widget class="QWidget" name="tab">
+       <attribute name="title">
+        <string>Chat</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="verticalLayout_tab1">
+        <item>
+         <widget class="WinGuider::ChatArea" name="chatAreaWidget" native="true"/>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tab_2">
+       <attribute name="title">
+        <string>Tools</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="verticalLayout_tab2">
+        <item>
+         <widget class="WinGuider::Tools" name="toolsWidget" native="true"/>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tab_3">
+       <attribute name="title">
+        <string>Preference</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="verticalLayout_tab3">
+        <item>
+         <widget class="WinGuider::Preference" name="preferenceWidget" native="true"/>
+        </item>
+       </layout>
+      </widget>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>WinGuider::ChatArea</class>
+   <extends>QWidget</extends>
+   <header>ChatArea.h</header>
+  </customwidget>
+  <customwidget>
+   <class>WinGuider::Tools</class>
+   <extends>QWidget</extends>
+   <header>Tools.h</header>
+  </customwidget>
+  <customwidget>
+   <class>WinGuider::Preference</class>
+   <extends>QWidget</extends>
+   <header>Preference.h</header>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
 </ui>
