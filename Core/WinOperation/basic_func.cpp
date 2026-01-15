@@ -55,6 +55,6 @@ void WinGuider::Core::WinOperation::OpenSettings() {
     if (!found) {
         pAutomation->Release();
         CoUninitialize();
-        throw WinOperationException("超时未找到设置窗口，请检查语言或手动打开确认标题", SETTINGS_WINDOW_NOT_FOUND);
+        throw WinOperationException("Settings window not found. Please check the language or manually open the settings window to confirm the title.", SETTINGS_WINDOW_NOT_FOUND);
     }
 }
