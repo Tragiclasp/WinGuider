@@ -1,4 +1,4 @@
-#include "../Header/WinOperation.h"
+#include "WinOperation.h"
 
 namespace WinGuider::Core::Test {
     int WinOperationTest(int &argc, char *argv[]) {

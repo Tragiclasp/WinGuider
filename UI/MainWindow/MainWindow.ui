@@ -11,16 +11,7 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>MainWindow</string>
-  </property>
-  <property name="styleSheet">
-   <string notr="true">/* MainWindow styles: soft background, rounded frames, modern tabs */
-    QMainWindow { background-color: #f5f7fb; }
-    QTabWidget::pane { border: 0; background: transparent; }
-    QTabBar::tab { background: #ffffff; border: 1px solid #e1e6ee; padding: 8px 16px; border-top-left-radius:6px; border-top-right-radius:6px; margin-right:4px; }
-    QTabBar::tab:selected { background: #eaf2ff; border-color: #9fc3ff; }
-    QFrame { background: #ffffff; border-radius: 8px; border: 1px solid #e6edf5; padding: 12px; }
-            </string>
+   <string>WinGuider</string>
   </property>
   <widget class="QWidget" name="centralwidget">
    <layout class="QVBoxLayout" name="verticalLayout">

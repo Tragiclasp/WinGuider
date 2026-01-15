@@ -227,8 +227,7 @@ namespace WinGuider::Core::HttpService {
         });
         // 支持流式读取：将 reply 的 readyRead 事件按 request id 分发
         QObject::connect(reply, &QNetworkReply::readyRead, [this, reply, id] {
-            const QByteArray chunk = reply->readAll();
-            if (!chunk.isEmpty())
+            if (const QByteArray chunk = reply->readAll(); !chunk.isEmpty())
                 emit rawReplyReady(id, chunk);
         });
         t->start(timeoutMs);

@@ -16,12 +16,28 @@ find_package(Qt6 COMPONENTS
 find_program(LUPDATE_EXECUTABLE lupdate)
 find_program(LRELEASE_EXECUTABLE lrelease)
 
-include_directories(UI/Header Core/Header)
-set(CORE
+set(EXPOSE_HEADER
+        Core/Header/HttpService/AIService.h Core/Header/HttpService.h Core/Header/Language.h Core/Header/WinOperation.h
+        UI/Header/ChatArea.h UI/Header/MainWindow.h UI/Header/Preference.h UI/Header/Tools.h
+        Theme/Header/ThemeManager.h
+)
+include_directories(UI/Header Core/Header Theme/Header)
+
+set(WIN_OPERATION_CORE
+        Core/WinOperation/basic_func.h Core/WinOperation/exceptions.h Core/WinOperation/framework.h
+        Core/WinOperation/basic_func.cpp
         Core/WinOperation/WinOperation.cpp
+)
+set(HTTP_SERVICE_CORE
+        Core/HttpService/HttpService.cpp Core/HttpService/AIService/AIService.cpp
+)
+set(LANGUAGE_CORE
         Core/Language/Language.cpp
-        Core/HttpService/HttpService.cpp
-        Core/HttpService/AIService/AIService.cpp
+)
+set(CORE
+        ${WIN_OPERATION_CORE}
+        ${HTTP_SERVICE_CORE}
+        ${LANGUAGE_CORE}
 )
 set(TS_FILES
         Translation/zh_cn.ts
@@ -34,7 +50,13 @@ set(UI
         UI/Preference/Preference.cpp UI/Preference/Preference.ui
 )
 
-set(SOURCES ${CORE} ${UI})
+set(THEME
+        Theme/ThemeManager.cpp
+        Theme/theme-light.json
+        Theme/theme-dark.json
+)
+
+set(SOURCES ${EXPOSE_HEADER} ${CORE} ${UI} ${THEME})
 add_executable(WinGuider
         Application.cpp
         ${SOURCES}

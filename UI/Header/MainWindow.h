@@ -25,6 +25,7 @@ namespace WinGuider {
         ~MainWindow() override;
 
     private:
+        void applyTheme();
         Ui::MainWindow *ui;
     };
 } // WinGuider
