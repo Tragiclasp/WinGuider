@@ -10,7 +10,3 @@ namespace WinGuider::Core::Test {
         return 0;
     }
 }
-
-int main(int argc, char *argv[]) {
-    return WinGuider::Core::Test::CoreTest(argc, argv);
-}
