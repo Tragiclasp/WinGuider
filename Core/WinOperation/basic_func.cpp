@@ -1,6 +1,6 @@
 #include "basic_func.h"
 
-void WinGuider::Core::WinOperation::OpenSettings() {
+WinGuider::Core::WinOperation::OpenSettingsResult WinGuider::Core::WinOperation::OpenSettings() {
     HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
     if (FAILED(hr)) {
         std::string exception_detail = "CoInitialize 失败: ";
@@ -57,4 +57,5 @@ void WinGuider::Core::WinOperation::OpenSettings() {
         CoUninitialize();
         throw WinOperationException("Settings window not found. Please check the language or manually open the settings window to confirm the title.", SETTINGS_WINDOW_NOT_FOUND);
     }
+    return { pAutomation, pSettingsWindow };
 }
