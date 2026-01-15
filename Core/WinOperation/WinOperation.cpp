@@ -5,8 +5,8 @@ namespace WinGuider::Core::Test {
         try {
             WinOperation::OpenSettings();
         } catch (WinOperationException &e) {
-            std::cerr << "WinOperationException caught: " << e.what() << " (type " << e.type_ << ")" << std::endl;
-            return e.type_;
+            std::cerr << "WinOperationException caught: " << e.what() << " (type " << e.type << ")" << std::endl;
+            return e.type;
         } catch (std::exception &e) {
             std::cerr << "Standard exception caught: " << e.what() << std::endl;
             return -1;
