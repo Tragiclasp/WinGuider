@@ -8,14 +8,14 @@ namespace WinGuider::Core::Test {
             // 查找“HDR”元素
             for (int i = 0; i < 20; i++) {
                 pContainer = WinOperation::FindElementByName(
-                    result.pAutomation, result.pSettingsWindow, L"HDR"
+                    result.pAutomation, result.pSettingsWindow, L"个性化"
                 );
                 if (pContainer) break;
                 std::this_thread::sleep_for(std::chrono::milliseconds(500));
             }
             
             if (!pContainer) {
-                std::cout << "Element 'HDR' not found." << std::endl;
+                std::cout << "Element '个性化' not found." << std::endl;
                 result.pSettingsWindow->Release();
                 result.pAutomation->Release();
                 return -2;
