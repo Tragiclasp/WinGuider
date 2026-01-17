@@ -9,7 +9,6 @@ IUIAutomation* WinGuider::Core::WinOperation::GetAutomationPtr() {
         throw WinOperationException(exception_detail.c_str(), COINITIALIZE_FAILED);
     }
 
-    IUIAutomation* pAutomation = nullptr;
     // 使用 CUIAutomation8（Windows 11 推荐）
     hr = CoCreateInstance(__uuidof(CUIAutomation8), NULL, CLSCTX_INPROC_SERVER,
         __uuidof(IUIAutomation), (void**)&pAutomation);
@@ -130,20 +129,20 @@ void* WinGuider::Core::WinOperation::FindControlByType(
     if (FAILED(hr) || !pWalker) {
         throw WinOperationException("FindControlByType: Failed to get RawViewWalker.", FAILED_TO_GET_RAWVIEWWALKER);
     }
-
+    
     IUIAutomationElement* pParent = nullptr;
     hr = pWalker->GetParentElement(pContainer, &pParent);
     if (FAILED(hr) || !pParent) {
         pParent = pContainer; // 如果没有父元素，则从容器本身开始
         pParent->AddRef();
     }
-
+    
     // 遍历子元素，查找指定类型的控件
     IUIAutomationCondition* pTrueCondition = nullptr;
     pAutomation->CreateTrueCondition(&pTrueCondition);
 
     IUIAutomationElementArray* pDescendants = nullptr;
-    pParent->FindAll(TreeScope_Children, pTrueCondition, &pDescendants);
+    pParent->FindAll(TreeScope_Descendants, pTrueCondition, &pDescendants);
 
     if (pTrueCondition) pTrueCondition->Release();
     pParent->Release();
@@ -176,9 +175,59 @@ void* WinGuider::Core::WinOperation::GetControlByType(
         case UIA_TogglePatternId:
             pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationTogglePattern), &res);
             break;
+        case UIA_ValuePatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationValuePattern), &res);
+            break;
+        case UIA_SelectionPatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationSelectionPattern), &res);
+            break;
+        case UIA_RangeValuePatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationRangeValuePattern), &res);
+            break;
+        case UIA_ExpandCollapsePatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationExpandCollapsePattern), &res);
+            break;
+        case UIA_SelectionItemPatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationSelectionItemPattern), &res);
+            break;
+        case UIA_WindowPatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationWindowPattern), &res);
+            break;
+        case UIA_InvokePatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationInvokePattern), &res);
+            break;
+        case UIA_ScrollPatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationScrollPattern), &res);
+            break;
+        case UIA_DockPatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationDockPattern), &res);
+            break;
+        case UIA_GridPatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationGridPattern), &res);
+            break;
+        case UIA_TablePatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationTablePattern), &res);
+            break;
+        case UIA_TextPatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationTextPattern), &res);
+            break;
+        case UIA_TransformPatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationTransformPattern), &res);
+            break;
+        case UIA_LegacyIAccessiblePatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationLegacyIAccessiblePattern), &res);
+            break;
+        case UIA_ScrollItemPatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationScrollItemPattern), &res);
+            break;
+        case UIA_ItemContainerPatternId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationItemContainerPattern), &res);
+            break;
+        case UIA_ButtonControlTypeId:
+            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationInvokePattern), &res);
+            break;
         // 可根据需要添加更多控件类型
         default:
-            res = nullptr;
             break;
     }
     return res;
