@@ -86,10 +86,70 @@ namespace WinGuider::Core::HttpService {
         HttpResponse resp;
         QNetworkRequest req(url);
         req.setHeader(QNetworkRequest::ContentTypeHeader, contentType);
+        // Ask for JSON explicitly
+        req.setRawHeader("Accept", "application/json");
         for (auto it = headers.constBegin(); it != headers.constEnd(); ++it) {
             req.setRawHeader(it.key(), it.value());
         }
+        qDebug() << "Post Header:" << req.headers();
+        qDebug() << "Post Body:" << body;
         QNetworkReply *reply = m_manager->post(req, body);
+
+        // Accumulate body in case server sends data before finished signal
+        QByteArray acc;
+        QObject::connect(reply, &QNetworkReply::readyRead, reply, [&]() {
+            acc.append(reply->readAll());
+        });
+
+        QEventLoop loop;
+        QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+
+        QTimer timer;
+        timer.setSingleShot(true);
+        QObject::connect(&timer, &QTimer::timeout, [&]() {
+            reply->abort();
+            loop.quit();
+        });
+        timer.start(timeoutMs);
+
+        loop.exec();
+
+        auto &re = *reply;
+
+        // Log response metadata and headers for debugging empty-body cases
+        resp.networkError = reply->error();
+        resp.errorString = reply->errorString();
+        resp.statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+
+        qDebug() << "Response finished. HTTP status:" << resp.statusCode << "networkError:" << resp.networkError << resp.errorString;
+        qDebug() << "Response raw headers:";
+        for (const auto &p : reply->rawHeaderPairs()) {
+            qDebug() << "  " << QString::fromUtf8(p.first) << ":" << QString::fromUtf8(p.second);
+        }
+        qDebug() << "Content-Length header:" << QString::fromUtf8(reply->rawHeader("Content-Length"));
+        qDebug() << "Transfer-Encoding header:" << QString::fromUtf8(reply->rawHeader("Transfer-Encoding"));
+
+        // Use accumulated data
+        resp.data = acc + reply->readAll();
+        qDebug() << "Bytes accumulated:" << acc.size() << "bytesAvailable after finished:" << reply->bytesAvailable();
+
+        if (resp.data.isEmpty()) {
+            qDebug() << "Response body is empty after accumulation.";
+        } else {
+            qDebug() << "Response body (preview):" << resp.data.left(1024);
+        }
+
+        reply->deleteLater();
+        return resp;
+    }
+
+    HttpResponse HttpService::deleteSyncWithHeaders(const QUrl &url, const QHash<QByteArray, QByteArray> &headers, const int timeoutMs) {
+        HttpResponse resp;
+        QNetworkRequest req(url);
+        for (auto it = headers.constBegin(); it != headers.constEnd(); ++it) {
+            req.setRawHeader(it.key(), it.value());
+        }
+        QNetworkReply *reply = m_manager->deleteResource(req);
 
         QEventLoop loop;
         QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
@@ -180,8 +240,8 @@ namespace WinGuider::Core::HttpService {
         t->setSingleShot(true);
         QObject::connect(t, &QTimer::timeout, reply, [reply]() { reply->abort(); });
         QObject::connect(reply, &QNetworkReply::finished, t, &QTimer::stop);
-        QObject::connect(reply, &QNetworkReply::finished, t, [&t] {
-            delete t;
+        QObject::connect(reply, &QNetworkReply::finished, t, [&t]() {
+            t->deleteLater();
         });
         t->start(timeoutMs);
         return id;
@@ -199,8 +259,8 @@ namespace WinGuider::Core::HttpService {
         t->setSingleShot(true);
         QObject::connect(t, &QTimer::timeout, reply, [reply]() { reply->abort(); });
         QObject::connect(reply, &QNetworkReply::finished, t, &QTimer::stop);
-        QObject::connect(reply, &QNetworkReply::finished, t, [&t] {
-            delete t;
+        QObject::connect(reply, &QNetworkReply::finished, t, [&t]() {
+            t->deleteLater();
         });
         t->start(timeoutMs);
         return id;
@@ -222,8 +282,8 @@ namespace WinGuider::Core::HttpService {
         t->setSingleShot(true);
         QObject::connect(t, &QTimer::timeout, reply, [reply]() { reply->abort(); });
         QObject::connect(reply, &QNetworkReply::finished, t, &QTimer::stop);
-        QObject::connect(reply, &QNetworkReply::finished, t, [&t] {
-            delete t;
+        QObject::connect(reply, &QNetworkReply::finished, t, [&t]() {
+            t->deleteLater();
         });
         // 支持流式读取：将 reply 的 readyRead 事件按 request id 分发
         QObject::connect(reply, &QNetworkReply::readyRead, [this, reply, id] {
@@ -246,8 +306,8 @@ namespace WinGuider::Core::HttpService {
         t->setSingleShot(true);
         QObject::connect(t, &QTimer::timeout, reply, [reply]() {reply->abort();});
         QObject::connect(reply, &QNetworkReply::finished, t, &QTimer::stop);
-        QObject::connect(reply, &QNetworkReply::finished, t, [&t] {
-            delete t;
+        QObject::connect(reply, &QNetworkReply::finished, t, [&t]() {
+            t->deleteLater();
         });
         t->start(timeoutMs);
         return id;
@@ -263,8 +323,8 @@ namespace WinGuider::Core::HttpService {
         t->setSingleShot(true);
         QObject::connect(t, &QTimer::timeout, reply, [reply] { reply->abort(); });
         QObject::connect(reply, &QNetworkReply::finished, t, &QTimer::stop);
-        QObject::connect(reply, &QNetworkReply::finished, t, [&t] {
-            delete t;
+        QObject::connect(reply, &QNetworkReply::finished, t, [&t]() {
+            t->deleteLater();
         });
         t->start(timeoutMs);
         return id;

@@ -27,6 +27,37 @@
     <number>0</number>
    </property>
    <item>
+    <layout class="QHBoxLayout" name="conversationLayout">
+     <item>
+      <widget class="QLabel" name="conversationLabel">
+       <property name="text">
+        <string>Conversation:</string>
+       </property>
+       <property name="minimumWidth">
+        <number>80</number>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QComboBox" name="conversationComboBox">
+       <property name="placeholderText">
+        <string>Select or create a conversation...</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="newConversationButton">
+       <property name="maximumWidth">
+        <number>80</number>
+       </property>
+       <property name="text">
+        <string>New</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
     <widget class="QTextEdit" name="messageDisplay">
      <property name="placeholderText">
       <string>Chat messages will appear here...</string>
@@ -62,6 +93,18 @@
  <resources/>
  <connections>
   <connection>
+   <sender>newConversationButton</sender>
+   <signal>clicked()</signal>
+   <receiver>WinGuider::ChatArea</receiver>
+   <slot>onNewConversation()</slot>
+  </connection>
+  <connection>
+   <sender>conversationComboBox</sender>
+   <signal>currentIndexChanged(int)</signal>
+   <receiver>WinGuider::ChatArea</receiver>
+   <slot>onConversationChanged(int)</slot>
+  </connection>
+  <connection>
    <sender>sendButton</sender>
    <signal>clicked()</signal>
    <receiver>WinGuider::ChatArea</receiver>
@@ -75,6 +118,8 @@
   </connection>
  </connections>
  <slots>
+  <slot>onNewConversation()</slot>
+  <slot>onConversationChanged(int)</slot>
   <slot>onSendMessage()</slot>
  </slots>
 </ui>

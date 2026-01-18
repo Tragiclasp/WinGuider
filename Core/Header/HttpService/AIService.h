@@ -11,7 +11,7 @@ namespace WinGuider::Core::HttpService::AIService {
     const QString API_URL = "https://api.coze.cn";
 
     // 创建会话（同步）。传入完整的请求 body（参照 API 文档）。
-    WinGuider::Core::HttpService::HttpResponse createConversationSync(const QJsonObject &payload, int timeoutMs = 30000);
+    WinGuider::Core::HttpService::HttpResponse createConversationSync(const QString &bot_id, const QString &name, int timeoutMs = 30000);
 
     // 查看会话信息（同步）。
     // conversationId: 会话 ID
@@ -51,7 +51,7 @@ namespace WinGuider::Core::HttpService::AIService {
     using RequestId = WinGuider::Core::HttpService::HttpService::RequestId;
 
     // 创建会话（异步）
-    RequestId createConversationAsync(const QJsonObject &payload,
+    RequestId createConversationAsync(const QString &bot_id, const QString &name,
                                       const std::function<void(const WinGuider::Core::HttpService::HttpResponse &)>& onComplete,
                                       int timeoutMs = 30000);
 
@@ -74,8 +74,8 @@ namespace WinGuider::Core::HttpService::AIService {
     RequestId chatAsync(const QString &conversationId,
                         const QString &botId,
                         const QString &userId,
-                        const QString &query,
-                        const QJsonArray &files,
+                        const QString &message,
+                        const QJsonObject &meta_data,
                         bool stream,
                         const std::function<void(const QString &event, const QJsonObject &)>& onEvent,
                         const std::function<void(const QByteArray &)>& onChunk,
@@ -87,6 +87,9 @@ namespace WinGuider::Core::HttpService::AIService {
                               const QString &chatId,
                               const std::function<void(const WinGuider::Core::HttpService::HttpResponse &)>& onComplete,
                               int timeoutMs = 30000);
+
+    // Delete conversation (synchronous)
+    WinGuider::Core::HttpService::HttpResponse deleteConversationSync(const QString &conversationId, int timeoutMs = 30000);
 }
 
 #endif //WINGUIDER_AI_SERVICE_H

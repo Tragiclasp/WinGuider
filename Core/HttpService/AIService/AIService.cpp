@@ -1,28 +1,50 @@
 #include "HttpService/AIService.h"
 #include <QJsonDocument>
 #include <QHash>
+#include <memory>
 
 // per-request stream buffer for parsing SSE-like event frames
 static QHash<WinGuider::Core::HttpService::AIService::RequestId, QByteArray> s_streamBuffers;
+// per-request connection storage to prevent early destruction
+static QHash<WinGuider::Core::HttpService::AIService::RequestId, QPair<QMetaObject::Connection, QMetaObject::Connection>> s_connections;
 
 namespace WinGuider::Core::HttpService::AIService {
-    WinGuider::Core::HttpService::HttpResponse createConversationSync(const QJsonObject &payload, int timeoutMs) {
+    WinGuider::Core::HttpService::HttpResponse createConversationSync(
+        const QString &bot_id,
+        const QString &name,
+        const int timeoutMs) {
         const QUrl url(API_URL + "/v1/conversation/create");
-        const QJsonDocument doc(payload);
-        const QByteArray body = doc.toJson(QJsonDocument::Compact);
+        QJsonObject payload;
+        payload.insert("bot_id", bot_id);
+        payload.insert("name", name);
+        // Ensure messages field exists (some servers expect an array)
+        payload.insert("messages", QJsonArray());
+        const QByteArray body = QJsonDocument(payload).toJson(QJsonDocument::Compact);
+
+        qDebug() << "AIService::createConversationSync -> URL:" << url.toString();
+        qDebug() << "AIService::createConversationSync -> Request body:" << QString::fromUtf8(body);
 
         QHash<QByteArray, QByteArray> headers;
         headers.insert("Authorization", QByteArray("Bearer ") + API_TOKEN.toUtf8());
 
-        return HttpService::instance()->postSyncWithHeaders(url, body, headers, "application/json", timeoutMs);
+        auto resp = HttpService::instance()->postSyncWithHeaders(url, body, headers, "application/json", timeoutMs);
+        qDebug() << "AIService::createConversationSync -> Response status:" << resp.statusCode << "error:" << resp.errorString;
+        if (!resp.data.isEmpty()) qDebug() << "AIService::createConversationSync -> Response body:" << QString::fromUtf8(resp.data);
+        else qDebug() << "AIService::createConversationSync -> Response body is empty";
+
+        return resp;
     }
 
-    RequestId createConversationAsync(const QJsonObject &payload,
-                                      const std::function<void(const WinGuider::Core::HttpService::HttpResponse &)>& onComplete,
-                                      const int timeoutMs) {
+    RequestId createConversationAsync(
+        const QString &bot_id,
+        const QString &name,
+        const std::function<void(const WinGuider::Core::HttpService::HttpResponse &)>& onComplete,
+        const int timeoutMs) {
         const QUrl url(API_URL + "/v1/conversation/create");
-        const QJsonDocument doc(payload);
-        const QByteArray body = doc.toJson(QJsonDocument::Compact);
+        QJsonObject payload;
+        payload.insert("bot_id", bot_id);
+        payload.insert("name", name);
+        const QByteArray body = QJsonDocument(payload).toJson(QJsonDocument::Compact);
 
         QHash<QByteArray, QByteArray> headers;
         headers.insert("Authorization", QByteArray("Bearer ") + API_TOKEN.toUtf8());
@@ -132,6 +154,15 @@ namespace WinGuider::Core::HttpService::AIService {
         return reqId;
     }
 
+    WinGuider::Core::HttpService::HttpResponse deleteConversationSync(const QString &conversationId, int timeoutMs) {
+        const QUrl url(API_URL + "/v1/conversations/" + conversationId);
+
+        QHash<QByteArray, QByteArray> headers;
+        headers.insert("Authorization", QByteArray("Bearer ") + API_TOKEN.toUtf8());
+
+        return HttpService::instance()->deleteSyncWithHeaders(url, headers, timeoutMs);
+    }
+
     WinGuider::Core::HttpService::HttpResponse chatSync(const QString &conversationId,
                                                        const QString &botId,
                                                        const QString &userId,
@@ -163,24 +194,28 @@ namespace WinGuider::Core::HttpService::AIService {
     RequestId chatAsync(const QString &conversationId,
                         const QString &botId,
                         const QString &userId,
-                        const QString &query,
-                        const QJsonArray &files,
+                        const QString &message,
+                        const QJsonObject &meta_data,
                         const bool stream,
                         const std::function<void(const QString &event, const QJsonObject &)>& onEvent,
                         const std::function<void(const QByteArray &)>& onChunk,
                         const std::function<void(const WinGuider::Core::HttpService::HttpResponse &)>& onComplete,
                         const int timeoutMs) {
-        const QUrl url(API_URL + "/v3/chat");
+        const QUrl url(API_URL + "/v3/chat?conversation_id=" + conversationId);
 
         QJsonObject payload;
-        payload.insert("conversation_id", conversationId);
+        const QJsonArray messages = {
+            QJsonObject {
+                {"role", "user"},
+                {"content", message},
+                {"content_type", "text"}
+            }
+        };
         payload.insert("bot_id", botId);
         payload.insert("user_id", userId);
-        payload.insert("query", query);
+        payload.insert("additional_messages", messages);
+        payload.insert("meta_data", meta_data);
         payload.insert("stream", stream);
-        if (!files.isEmpty()) {
-            payload.insert("files", files);
-        }
 
         const QJsonDocument doc(payload);
         const QByteArray body = doc.toJson(QJsonDocument::Compact);
@@ -190,15 +225,22 @@ namespace WinGuider::Core::HttpService::AIService {
 
         const RequestId reqId = HttpService::instance()->postAsyncWithHeaders(url, body, headers, "application/json", timeoutMs);
 
+        // 使用共享指针存储连接，避免局部引用问题
+        auto connPtr = std::make_shared<QPair<QMetaObject::Connection, QMetaObject::Connection>>();
+        // 复制回调函数到堆上，确保有效性
+        auto onEventCopy = std::make_shared<std::function<void(const QString &, const QJsonObject &)>>(onEvent);
+        auto onChunkCopy = std::make_shared<std::function<void(const QByteArray &)>>(onChunk);
+        auto onCompleteCopy = std::make_shared<std::function<void(const WinGuider::Core::HttpService::HttpResponse &)>>(onComplete);
+
         // 连接流数据回调（rawReplyReady）与完成回调
 
-        QMetaObject::Connection chunkConn = QObject::connect(HttpService::instance(), &HttpService::rawReplyReady,
-                                                             [reqId, onChunk, onEvent](
-                                                         HttpService::RequestId id, const QByteArray &chunk) mutable {
+        connPtr->first = QObject::connect(HttpService::instance(), &HttpService::rawReplyReady,
+                                                             [reqId, onEventCopy, onChunkCopy, connPtr](
+                                                         HttpService::RequestId id, const QByteArray &chunk) {
                                                                  if (id != reqId) return;
-                                                                 if (onChunk && !chunk.isEmpty()) onChunk(chunk);
+                                                                 if (onChunkCopy && *onChunkCopy && !chunk.isEmpty()) (*onChunkCopy)(chunk);
 
-                                                                 if (!onEvent || chunk.isEmpty()) return;
+                                                                 if (!onEventCopy || !*onEventCopy || chunk.isEmpty()) return;
 
                                                                  // 按 SSE / chunked event-stream 格式解析：
                                                                  // event: <name>\n data: <json>\n\n
@@ -246,20 +288,30 @@ namespace WinGuider::Core::HttpService::AIService {
                                                                          obj.insert("_raw", QString::fromUtf8(dataBuf));
                                                                      }
 
-                                                                     onEvent(eventName, obj);
+                                                                     try {
+                                                                         (*onEventCopy)(eventName, obj);
+                                                                     } catch (...) {
+                                                                         qWarning() << "Exception in onEvent callback";
+                                                                     }
                                                                  }
                                                              });
 
-        QMetaObject::Connection finishedConn = QObject::connect(HttpService::instance(), &HttpService::requestFinished,
-                                         [reqId, onComplete, &chunkConn, &finishedConn](HttpService::RequestId id, const WinGuider::Core::HttpService::HttpResponse &resp) mutable {
+        connPtr->second = QObject::connect(HttpService::instance(), &HttpService::requestFinished,
+                                         [reqId, onCompleteCopy, connPtr](HttpService::RequestId id, const WinGuider::Core::HttpService::HttpResponse &resp) {
                                              if (id != reqId) return;
-                                             if (onComplete) onComplete(resp);
-                                             QObject::disconnect(chunkConn);
-                                             QObject::disconnect(finishedConn);
-                                             // 清理解析缓冲
+                                             try {
+                                                 if (onCompleteCopy && *onCompleteCopy) (*onCompleteCopy)(resp);
+                                             } catch (...) {
+                                                 qWarning() << "Exception in onComplete callback";
+                                             }
+                                             QObject::disconnect(connPtr->first);
+                                             QObject::disconnect(connPtr->second);
+                                             // 清理解析缓冲和连接
                                              s_streamBuffers.remove(reqId);
+                                             s_connections.remove(reqId);
                                          });
 
+        s_connections[reqId] = *connPtr;
         return reqId;
     }
 

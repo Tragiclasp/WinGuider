@@ -40,6 +40,9 @@ namespace WinGuider::Core::HttpService {
 
 		HttpResponse deleteSync(const QUrl &url, int timeoutMs = 30000);
 
+		// DELETE with custom headers (e.g. Authorization)
+		HttpResponse deleteSyncWithHeaders(const QUrl &url, const QHash<QByteArray, QByteArray> &headers, int timeoutMs = 30000);
+
 		// 异步接口：返回请求 id，通过 signal `requestFinished` 通知结果
 		using RequestId = quint64;
 

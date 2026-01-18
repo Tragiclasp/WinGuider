@@ -1,4 +1,6 @@
 #include <QApplication>
+#include <QSslSocket>
+#include <QDebug>
 
 #include "MainWindow.h"
 #include "Theme/Header/ThemeManager.h"
@@ -6,6 +8,15 @@
 namespace WinGuider {
     int exec(int& argc, char *argv[]) {
         QApplication application(argc, argv);
+        
+        // 检查 SSL/TLS 支持
+        if (!QSslSocket::supportsSsl()) {
+            qWarning() << "WARNING: SSL/TLS is not supported in this Qt build!";
+            qWarning() << "Some features may not work correctly.";
+            qWarning() << "Please refer to TLS_SETUP_GUIDE.md for setup instructions.";
+        } else {
+            qInfo() << "SSL/TLS supported. Library version:" << QSslSocket::sslLibraryVersionString();
+        }
         
         // Initialize theme system with light theme
         auto &themeManager = ThemeManager::instance();
