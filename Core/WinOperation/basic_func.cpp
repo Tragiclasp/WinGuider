@@ -74,30 +74,16 @@ IUIAutomationElement* WinGuider::Core::WinOperation::FindElementByName(
 
     VariantClear(&varName);
     if (pCondition) pCondition->Release();
-    
-    if (pFoundElements) {
-        int length = 0;
-        pFoundElements->get_Length(&length);
-        for (int i = 0; i < length; ++i) {
-            IUIAutomationElement* pElement = nullptr;
-            pFoundElements->GetElement(i, &pElement);
-            if (pElement) {
-                RECT rect;
-                HRESULT hr = pElement->get_CurrentBoundingRectangle(&rect);
-                if (FAILED(hr)) {
-                    pElement->Release();
-                    continue;
-                }
-                if (rect.left == rect.right && rect.top == rect.bottom) {
-                    pElement->Release();
-                    continue; // 跳过不可见元素
-                }
-                pFoundElements->Release();
-                return pElement;
-            }
-        }
-    }
-    return nullptr;
+    // 查找所有滚动条
+    IUIAutomationElementArray* pScrolls = nullptr;
+    pAutomation->CreatePropertyCondition(UIA_ControlTypePropertyId, _variant_t(UIA_ScrollBarControlTypeId), &pCondition);
+    pContainer->FindAll(TreeScope_Descendants, pCondition, &pScrolls);
+    if (pCondition) pCondition->Release();
+
+    int numScrolls = 0, numElements = 0;
+    if (pScrolls) pScrolls->get_Length(&numScrolls);
+    if (pFoundElements) pFoundElements->get_Length(&numElements);
+    return ScrollForElement(pFoundElements, pScrolls, numElements, numScrolls, 0);
 }
 
 void* WinGuider::Core::WinOperation::FindControlByType(
@@ -215,4 +201,82 @@ void* WinGuider::Core::WinOperation::GetControlByType(
             break;
     }
     return res;
+}
+
+IUIAutomationElement* WinGuider::Core::WinOperation::ScrollForElement(
+    IUIAutomationElementArray* pElements, 
+    IUIAutomationElementArray* pScrolls, 
+    int                        numElements, 
+    int                        numScrolls, 
+    int                        crtScroll
+) {
+    if (crtScroll >= numScrolls) {
+        for (int i = 0; i < numElements; i++) {
+            IUIAutomationElement* pElement = nullptr;
+            pElements->GetElement(i, &pElement);
+            if (pElement) {
+                RECT rect;
+                HRESULT hr = pElement->get_CurrentBoundingRectangle(&rect);
+                if (FAILED(hr)) {
+                    pElement->Release();
+                    continue;
+                }
+                if (rect.left == rect.right && rect.top == rect.bottom) {
+                    pElement->Release();
+                    continue; // 跳过不可见元素
+                }
+                pElements->Release();
+                return pElement;
+            }
+        }
+        return nullptr; // 未找到可见元素
+    }
+
+    IUIAutomationElement* pScroll = nullptr;
+    pScrolls->GetElement(crtScroll, &pScroll);
+    if (!pScroll) return ScrollForElement(pElements, pScrolls, numElements, numScrolls, crtScroll + 1);
+
+    RECT rect;
+    HRESULT hr = pScroll->get_CurrentBoundingRectangle(&rect);
+    if (FAILED(hr)) {
+        pScroll->Release();
+        return ScrollForElement(pElements, pScrolls, numElements, numScrolls, crtScroll + 1);
+    }
+
+    IUIAutomationRangeValuePattern* pRangeValue = (IUIAutomationRangeValuePattern*)GetControlByType(pScroll, UIA_RangeValuePatternId);
+    if (!pRangeValue) {
+        pScroll->Release();
+        return ScrollForElement(pElements, pScrolls, numElements, numScrolls, crtScroll + 1);
+    }
+    // 模拟鼠标滚轮滚动
+    SetCursorPos((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+    //for (int i = 0; i < 10; i++) {
+    double crtValue = 0, minValue = 0, maxValue = 0;
+    pRangeValue->get_CurrentValue(&crtValue);
+    pRangeValue->get_CurrentMinimum(&minValue);
+    pRangeValue->get_CurrentMaximum(&maxValue);
+    while (crtValue > minValue) {
+        INPUT input = {0};
+        input.type = INPUT_MOUSE;
+        input.mi.dwFlags = MOUSEEVENTF_WHEEL;
+        input.mi.mouseData = WHEEL_DELTA; // 向上滚动
+        SendInput(1, &input, sizeof(INPUT));
+        Sleep(20);
+        pRangeValue->get_CurrentValue(&crtValue);
+    }
+    while (crtValue < maxValue) {
+        IUIAutomationElement* pFoundElement = ScrollForElement(pElements, pScrolls, numElements, numScrolls, crtScroll + 1);
+        if (pFoundElement) {
+            pScroll->Release();
+            return pFoundElement;
+        }
+        INPUT input = {0};
+        input.type = INPUT_MOUSE;
+        input.mi.dwFlags = MOUSEEVENTF_WHEEL;
+        input.mi.mouseData = -WHEEL_DELTA; // 向下滚动
+        SendInput(1, &input, sizeof(INPUT));
+        Sleep(20); // 等待滚动完成
+        pRangeValue->get_CurrentValue(&crtValue);
+    }
+    return nullptr;
 }

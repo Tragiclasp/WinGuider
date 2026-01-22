@@ -5,8 +5,8 @@ namespace WinGuider::Core::Test {
         try {
             WinOperation::BasicCmdArg basicArg = WinOperation::OpenSettings();
             basicArg = WinOperation::ClickContainer(basicArg, L"系统");
-            basicArg = WinOperation::ClickContainer(basicArg, L"声音");
-            basicArg = WinOperation::ClickContainer(basicArg, L"音量合成器");
+            basicArg = WinOperation::ClickContainer(basicArg, L"系统信息");
+            basicArg = WinOperation::ClickContainer(basicArg, L"设备管理器");
             // 释放资源
             basicArg.pAutomation->Release();
             basicArg.pWindow->Release();
@@ -25,7 +25,6 @@ namespace WinGuider::Core::Test {
 int main(int argc, char *argv[]) {
     return WinGuider::Core::Test::WinOperationTest(argc, argv);
 }
-
 
 WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::OpenSettings() {
     IUIAutomation* pAutomation = nullptr;
