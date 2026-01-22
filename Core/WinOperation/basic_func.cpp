@@ -4,8 +4,8 @@ IUIAutomation* WinGuider::Core::WinOperation::GetAutomationPtr() {
     IUIAutomation* pAutomation = nullptr;
     HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
     if (FAILED(hr)) {
-        std::string exception_detail = "CoInitialize 失败: ";
-        exception_detail.append(std::to_string(hr));
+        std::wstring exception_detail = L"CoInitialize 失败: ";
+        exception_detail.append(std::to_wstring(hr));
         throw WinOperationException(exception_detail.c_str(), COINITIALIZE_FAILED);
     }
 
@@ -14,50 +14,11 @@ IUIAutomation* WinGuider::Core::WinOperation::GetAutomationPtr() {
         __uuidof(IUIAutomation), (void**)&pAutomation);
     if (FAILED(hr) || !pAutomation) {
         CoUninitialize();
-        std::string exception_detail = "CoCreateInstance 失败: ";
-        exception_detail.append(std::to_string(hr));
+        std::wstring exception_detail = L"CoCreateInstance 失败: ";
+        exception_detail.append(std::to_wstring(hr));
         throw WinOperationException(exception_detail.c_str(), COCREATEINSTANCE_FAILED);
     }
     return pAutomation;
-}
-
-WinGuider::Core::WinOperation::OpenSettingsResult WinGuider::Core::WinOperation::OpenSettings() {
-    IUIAutomation* pAutomation = nullptr;
-    try {
-        pAutomation = GetAutomationPtr();
-    } catch (WinOperationException &e) {
-        throw; // 重新抛出异常
-    }
-
-    // 打开显示设置页面
-    ShellExecuteA(NULL, "open", "ms-settings:home", NULL, NULL, SW_SHOWNORMAL);
-
-    // 等待“设置”窗口出现（循环查找，最多10秒）
-    IUIAutomationElement* pSettingsWindow = nullptr;
-    bool found = false;
-    for (int i = 0; i < 20; ++i) {  // 每0.5秒查一次
-        try {
-            pSettingsWindow = SearchForWindowByName(L"设置", pAutomation);
-        } catch (WinOperationException &e) {
-            pAutomation->Release();
-            CoUninitialize();
-            throw; // 重新抛出异常
-        }
-
-        if (pSettingsWindow) {
-            found = true;
-            break;
-        }
-
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
-    }
-
-    if (!found) {
-        pAutomation->Release();
-        CoUninitialize();
-        throw WinOperationException("Settings window not found. Please check the language or manually open the settings window to confirm the title.", SETTINGS_WINDOW_NOT_FOUND);
-    }
-    return { pAutomation, pSettingsWindow };
 }
 
 IUIAutomationElement* WinGuider::Core::WinOperation::SearchForWindowByName(
@@ -72,7 +33,7 @@ IUIAutomationElement* WinGuider::Core::WinOperation::SearchForWindowByName(
 
     IUIAutomationCondition* pCondition = nullptr;
     if (pAutomation == NULL) {
-        throw WinOperationException("SearchForWindowByName: IUIAutomation pointer is null.", PAUTOMATION_NULL);
+        throw WinOperationException(L"SearchForWindowByName: IUIAutomation pointer is null.", PAUTOMATION_NULL);
     }
     pAutomation->CreatePropertyCondition(UIA_NamePropertyId, varName, &pCondition);
 
@@ -93,7 +54,7 @@ IUIAutomationElement* WinGuider::Core::WinOperation::FindElementByName(
     IUIAutomationElement* pContainer, 
     const wchar_t* name
 ) {
-    IUIAutomationElement* pFoundElement = nullptr;
+    IUIAutomationElementArray* pFoundElements = nullptr;
     VARIANT varName;
     VariantInit(&varName);
     varName.vt = VT_BSTR;
@@ -101,19 +62,42 @@ IUIAutomationElement* WinGuider::Core::WinOperation::FindElementByName(
 
     IUIAutomationCondition* pCondition = nullptr;
     if (pAutomation == NULL) {
-        throw WinOperationException("FindElementByName: pAutomation is null.", PAUTOMATION_NULL);
+        throw WinOperationException(L"FindElementByName: pAutomation is null.", PAUTOMATION_NULL);
     }
     pAutomation->CreatePropertyCondition(UIA_NamePropertyId, varName, &pCondition);
 
     if (pContainer) {
-        pContainer->FindFirst(TreeScope_Descendants, pCondition, &pFoundElement);
+        pContainer->FindAll(TreeScope_Descendants, pCondition, &pFoundElements);
     } else {
-        throw WinOperationException("FindElementByName: pContainer is null.", PCONTAINER_NULL);
+        throw WinOperationException(L"FindElementByName: pContainer is null.", PCONTAINER_NULL);
     }
 
     VariantClear(&varName);
     if (pCondition) pCondition->Release();
-    return pFoundElement;
+    
+    if (pFoundElements) {
+        int length = 0;
+        pFoundElements->get_Length(&length);
+        for (int i = 0; i < length; ++i) {
+            IUIAutomationElement* pElement = nullptr;
+            pFoundElements->GetElement(i, &pElement);
+            if (pElement) {
+                RECT rect;
+                HRESULT hr = pElement->get_CurrentBoundingRectangle(&rect);
+                if (FAILED(hr)) {
+                    pElement->Release();
+                    continue;
+                }
+                if (rect.left == rect.right && rect.top == rect.bottom) {
+                    pElement->Release();
+                    continue; // 跳过不可见元素
+                }
+                pFoundElements->Release();
+                return pElement;
+            }
+        }
+    }
+    return nullptr;
 }
 
 void* WinGuider::Core::WinOperation::FindControlByType(
@@ -121,13 +105,13 @@ void* WinGuider::Core::WinOperation::FindControlByType(
     IUIAutomationElement* pContainer, 
     int controlType
 ) {
-    if (!pAutomation) throw WinOperationException("FindControlByType: pAutomation is null.", PAUTOMATION_NULL);
-    if (!pContainer) throw WinOperationException("FindControlByType: pContainer is null.", PCONTAINER_NULL);
+    if (!pAutomation) throw WinOperationException(L"FindControlByType: pAutomation is null.", PAUTOMATION_NULL);
+    if (!pContainer) throw WinOperationException(L"FindControlByType: pContainer is null.", PCONTAINER_NULL);
 
     IUIAutomationTreeWalker* pWalker = nullptr;
     HRESULT hr = pAutomation->get_RawViewWalker(&pWalker);
     if (FAILED(hr) || !pWalker) {
-        throw WinOperationException("FindControlByType: Failed to get RawViewWalker.", FAILED_TO_GET_RAWVIEWWALKER);
+        throw WinOperationException(L"FindControlByType: Failed to get RawViewWalker.", FAILED_TO_GET_RAWVIEWWALKER);
     }
     
     IUIAutomationElement* pParent = nullptr;

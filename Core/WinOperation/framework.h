@@ -9,6 +9,7 @@
 #include <thread>
 #include <exception>
 #include <string>
+#include <vector>
 
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "oleaut32.lib")
