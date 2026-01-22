@@ -33,7 +33,7 @@ namespace WinGuider {
         void onSendMessage();
         void setConversationContext(const QString &convId, const QString &botId, const QString &userId);
         void onEventReceived(const QString &event, const QJsonObject &data);
-        void onChunkReceived(const QByteArray &chunk);
+        static void onChunkReceived(const QByteArray &chunk);
         void onChatComplete(const WinGuider::Core::HttpService::HttpResponse &resp);
 
     private:
