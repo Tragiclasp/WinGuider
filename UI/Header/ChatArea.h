@@ -7,6 +7,7 @@
 
 #include <QWidget>
 #include <QString>
+#include <QTextBlock>
 #include "HttpService/AIService.h"
 #include "ConversationManager.h"
 
@@ -31,17 +32,21 @@ namespace WinGuider {
         void onNewConversation();
         void onConversationChanged(int index);
         void onSendMessage();
+        void onClearMessages();
+        void onDeleteConversation();
         void setConversationContext(const QString &convId, const QString &botId, const QString &userId);
         void onEventReceived(const QString &event, const QJsonObject &data);
-        void onChunkReceived(const QByteArray &chunk);
         void onChatComplete(const WinGuider::Core::HttpService::HttpResponse &resp);
 
     private:
         void applyTheme() const;
         void displayTime(const qint64 &time);
         void displayMessage(const QString &role, const QString &content);
+
+        void onChunkReceived(const QByteArray &chunk);
+
         void displayStreamingDelta(const QString &delta);
-        void loadConversations() const;
+        void loadConversations();
         void updateConversationUI();
         QString appendWaitingUserMessage(const QString &content);
         QString takeWaitingUserMessage(const QString &uuid);
@@ -53,6 +58,8 @@ namespace WinGuider {
         QMap<QString, QString> m_waitingUserMessages;
         WinGuider::Core::HttpService::AIService::RequestId m_currentRequestId = 0;
         QString m_currentStreamingBuffer;  // 用于拼接 message.delta
+        bool m_currentStreamingStarted = false; // 重置流式传输状态
+        QTextBlock m_lastAssistantBlock;       // 跟踪最后的助手消息块
     };
 } // WinGuider
 
