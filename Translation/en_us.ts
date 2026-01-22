@@ -4,62 +4,58 @@
 <context>
     <name>WinGuider::ChatArea</name>
     <message>
-        <location filename="../UI/ChatArea/ChatArea.ui" line="14"/>
+        <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_ChatArea.h" line="101"/>
         <source>Form</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../UI/ChatArea/ChatArea.ui" line="34"/>
+        <location filename="../UI/ChatArea/ChatArea.ui" line="40"/>
+        <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_ChatArea.h" line="102"/>
         <source>Conversation:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../UI/ChatArea/ChatArea.ui" line="44"/>
+        <location filename="../UI/ChatArea/ChatArea.ui" line="62"/>
+        <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_ChatArea.h" line="103"/>
         <source>Select or create a conversation...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../UI/ChatArea/ChatArea.ui" line="54"/>
+        <location filename="../UI/ChatArea/ChatArea.ui" line="81"/>
+        <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_ChatArea.h" line="104"/>
         <source>New</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../UI/ChatArea/ChatArea.ui" line="63"/>
+        <location filename="../UI/ChatArea/ChatArea.ui" line="103"/>
+        <source>Delete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../UI/ChatArea/ChatArea.ui" line="125"/>
+        <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_ChatArea.h" line="105"/>
         <source>Chat messages will appear here...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../UI/ChatArea/ChatArea.ui" line="72"/>
+        <location filename="../UI/ChatArea/ChatArea.ui" line="160"/>
+        <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_ChatArea.h" line="106"/>
         <source>Type your message here...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_ChatArea.h" line="222"/>
+        <location filename="../UI/ChatArea/ChatArea.ui" line="191"/>
+        <source>Clear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../UI/ChatArea/ChatArea.ui" line="14"/>
         <source>Chat Area</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_ChatArea.h" line="224"/>
-        <source>New Conversation</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_ChatArea.h" line="226"/>
-        <source>＋</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_ChatArea.h" line="227"/>
-        <source>Type a message...</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_ChatArea.h" line="228"/>
-        <source>➔</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../UI/ChatArea/ChatArea.ui" line="85"/>
+        <location filename="../UI/ChatArea/ChatArea.ui" line="210"/>
+        <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_ChatArea.h" line="107"/>
         <source>Send</source>
         <translation type="unfinished"></translation>
     </message>

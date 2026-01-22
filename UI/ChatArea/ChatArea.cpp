@@ -1,4 +1,3 @@
-
 #include "ChatArea.h"
 #include "ui_ChatArea.h"
 #include "ThemeManager.h"
@@ -7,11 +6,17 @@
 #include <QMessageBox>
 #include <QPointer>
 #include <QTextBlock>
+#include <QScrollBar>
+#include <QDateTime>
+#include <QTextCharFormat>
 
 namespace WinGuider {
     ChatArea::ChatArea(QWidget *parent) : QWidget(parent), ui(new Ui::ChatArea), m_botId("7594006942637490227"), m_userId("WinGuiderUser") {
         ui->setupUi(this);
         applyTheme();
+
+        // 设置输入框的最大高度
+        ui->inputField->setMaximumHeight(150);
 
         // 加载会话列表（阻止信号以避免多次触发）
         ui->conversationComboBox->blockSignals(true);
@@ -33,10 +38,21 @@ namespace WinGuider {
         ui->messageDisplay->setStyleSheet(themeManager.generateStyleSheet("QTextEdit"));
         
         // Apply input field styles
-        ui->inputField->setStyleSheet(themeManager.generateStyleSheet("QLineEdit"));
+        ui->inputField->setStyleSheet(themeManager.generateStyleSheet("QTextEdit"));
         
         // Apply send button styles
         ui->sendButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Primary"));
+        
+        // Apply other buttons styles
+        ui->newConversationButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Primary"));
+        ui->deleteConversationButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Secondary"));
+        ui->clearButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Secondary"));
+        
+        // Apply combo box styles
+        ui->conversationComboBox->setStyleSheet(themeManager.generateStyleSheet("QComboBox"));
+        
+        // Apply label styles
+        ui->conversationLabel->setStyleSheet(themeManager.generateStyleSheet("QLabel_Title"));
     }
 
     ChatArea::~ChatArea() {
@@ -44,7 +60,8 @@ namespace WinGuider {
     }
 
     void ChatArea::onSendMessage() {
-        const QString message = ui->inputField->text();
+        // 获取输入框的内容，去除首尾空白
+        QString message = ui->inputField->toPlainText().trimmed();
         if (message.isEmpty()) return;
 
         // 检查是否已选择会话
@@ -53,7 +70,56 @@ namespace WinGuider {
             return;
         }
 
+        // 显示用户消息
+        displayMessage("You", message);
+        
+        // 清空输入框
+        ui->inputField->clear();
+        ui->inputField->setFocus();
+
         appendWaitingUserMessage(message);
+    }
+
+    void ChatArea::onClearMessages() {
+        ui->messageDisplay->clear();
+    }
+
+    void ChatArea::onDeleteConversation() {
+        const int currentIndex = ui->conversationComboBox->currentIndex();
+        if (currentIndex < 0) {
+            QMessageBox::information(this, "Delete Conversation", "No conversation selected to delete.");
+            return;
+        }
+
+        const QString convId = ui->conversationComboBox->itemData(currentIndex).toString();
+        const QString convName = ui->conversationComboBox->itemText(currentIndex);
+        
+        const int ret = QMessageBox::question(
+            this,
+            "Delete Conversation",
+            QString("Are you sure you want to delete the conversation '%1'?").arg(convName),
+            QMessageBox::Yes | QMessageBox::No
+        );
+        
+        if (ret == QMessageBox::Yes) {
+            auto &manager = WinGuider::Core::ConversationManager::ConversationManager::instance();
+            manager.deleteConversation(convId);
+            
+            // 重新加载会话
+            loadConversations();
+            
+            // 如果还有会话，选中第一个
+            if (ui->conversationComboBox->count() > 0) {
+                ui->conversationComboBox->setCurrentIndex(0);
+                onConversationChanged(0);
+            } else {
+                // 没有会话时清空聊天区
+                ui->messageDisplay->clear();
+                m_conversationId.clear();
+                ui->inputField->setEnabled(false);
+                ui->sendButton->setEnabled(false);
+            }
+        }
     }
 
     void ChatArea::setConversationContext(const QString &convId, const QString &botId, const QString &userId) {
@@ -84,6 +150,7 @@ namespace WinGuider {
                 }
 
                 if (!deltaText.isEmpty()) {
+                    // 实时更新UI
                     displayStreamingDelta(deltaText);
                 } else {
                     qDebug() << "Delta present but could not parse text; raw delta:" << dv;
@@ -104,10 +171,9 @@ namespace WinGuider {
                 if (const QString uuid = msgObj.value("uuid").toString(); !uuid.isEmpty()) {
                     const auto content = takeWaitingUserMessage(uuid);
 
-                    // 显示用户消息
-                    displayMessage("You", takeWaitingUserMessage(content));
-                    ui->inputField->clear();
-                    ui->inputField->setFocus();
+                    // 显示用户消息（已在onSendMessage中完成）
+                    // ui->inputField->clear(); 已在onSendMessage中完成
+                    // ui->inputField->setFocus(); 已在onSendMessage中完成
 
                     // 清空缓冲
                     m_currentStreamingBuffer.clear();
@@ -127,7 +193,7 @@ namespace WinGuider {
             if (data.contains("last_error")) {
                 const QJsonObject errObj = data.value("last_error").toObject();
                 const QString errMsg = errObj.value("msg").toString();
-                ui->messageDisplay->append("Error: " + errMsg);
+                ui->messageDisplay->append("<span style='color: red;'>[ERROR] " + errMsg + "</span>");
             }
         }
         else if (event == "conversation.chat.requires_action") {
@@ -137,7 +203,40 @@ namespace WinGuider {
         else if (event == "done") {
             // 流式传输正常结束
             qDebug() << "Stream done";
+            m_currentStreamingStarted = false; // 重置流式传输状态
         }
+    }
+
+    void ChatArea::displayTime(const qint64 &time) {
+        const QString formatted = QDateTime::fromSecsSinceEpoch(time).toString("yyyy-MM-dd hh:mm:ss");
+        ui->messageDisplay->append("<div style='text-align: center; color: gray; font-style: italic; margin: 10px 0;'>-- " + formatted + " --</div>");
+    }
+
+    void ChatArea::displayMessage(const QString &role, const QString &content) {
+        // 根据角色使用不同的样式
+        QString formatted;
+        if (role == "You") {
+            formatted = QString("<div style='margin: 8px 0; padding: 10px; background-color: %1; border-radius: 8px; border-left: 4px solid %2;'>"
+                               "<strong style='color: %3;'>%4:</strong><br>%5</div>")
+                       .arg("#e3f2fd")  // light blue background
+                       .arg("#2196f3")  // blue left border
+                       .arg("#1976d2")  // dark blue text
+                       .arg(role)
+                       .arg(content);
+        } else {
+            formatted = QString("<div style='margin: 8px 0; padding: 10px; background-color: %1; border-radius: 8px; border-left: 4px solid %2;'>"
+                               "<strong style='color: %3;'>%4:</strong><br>%5</div>")
+                       .arg("#f5f5f5")  // light gray background
+                       .arg("#4caf50")  // green left border
+                       .arg("#388e3c")  // dark green text
+                       .arg(role)
+                       .arg(content);
+        }
+        
+        ui->messageDisplay->append(formatted);
+        
+        // 自动滚动到底部
+        ui->messageDisplay->verticalScrollBar()->setValue(ui->messageDisplay->verticalScrollBar()->maximum());
     }
 
     void ChatArea::onChunkReceived(const QByteArray &chunk) {
@@ -152,43 +251,98 @@ namespace WinGuider {
     void ChatArea::onChatComplete(const WinGuider::Core::HttpService::HttpResponse &resp) {
         qDebug() << "Chat request complete. Status:" << resp.statusCode;
         if (resp.statusCode >= 400) {
-            ui->messageDisplay->append("Error: HTTP " + QString::number(resp.statusCode) + " - " + resp.errorString);
+            ui->messageDisplay->append("<span style='color: red;'>[ERROR] HTTP " + QString::number(resp.statusCode) + " - " + resp.errorString + "</span>");
+        } else if (resp.statusCode == 0) {
+            // 状态码为0通常表示网络错误
+            ui->messageDisplay->append("<span style='color: red;'>[NETWORK ERROR] Failed to connect to server. Please check your network connection and API configuration. Error: " + resp.errorString + "</span>");
+            // 重置流式传输状态
+            m_currentStreamingStarted = false;
+        } else {
+            qDebug() << "Chat request successful. Response:" << resp.data;
         }
-    }
-
-    void ChatArea::displayTime(const qint64 &time) {
-        const QString formatted = QDateTime::fromSecsSinceEpoch(time).toString();
-        ui->messageDisplay->append(formatted);
-    }
-
-    void ChatArea::displayMessage(const QString &role, const QString &content) {
-        const QString formatted = role + ": " + content;
-        ui->messageDisplay->append(formatted);
     }
 
     void ChatArea::displayStreamingDelta(const QString &delta) {
         m_currentStreamingBuffer.append(delta);
-        // 实时显示流式内容
-        // 只显示一行，逐步更新（打字机效果）
-        QTextCursor cursor = ui->messageDisplay->textCursor();
-        cursor.movePosition(QTextCursor::End);
-
-        // 获取最后一个块文本
-        QTextBlock block = cursor.block();
-        const QString blockText = block.text();
-
-        if (blockText.startsWith("Bot: ")) {
-            // 如果最后一行是 Bot 的流式消息，则直接追加到该行
-            cursor.insertText(delta);
+        
+        if (!m_currentStreamingStarted) {
+            // 如果还没有开始流式助手消息，则开始一个新的
+            QString assistantStart = QString("<div class='streaming-assistant' style='margin: 8px 0; padding: 10px; background-color: %1; border-radius: 8px; border-left: 4px solid %2;'><strong style='color: %3;'>Assistant:</strong><br>%4</div>")
+                                   .arg("#f5f5f5")  // light gray background
+                                   .arg("#4caf50")  // green left border
+                                   .arg("#388e3c")  // dark green text
+                                   .arg(m_currentStreamingBuffer);
+                                    
+            ui->messageDisplay->append(assistantStart);
+            m_currentStreamingStarted = true;
+            
+            // 记录当前助手消息的位置
+            QTextDocument *doc = ui->messageDisplay->document();
+            m_lastAssistantBlock = doc->lastBlock();
         } else {
-            // 否则在末尾新起一行（若文档非空，先换行）
-            if (!ui->messageDisplay->document()->isEmpty())
-                cursor.insertText("\n");
-            cursor.insertText("Bot: " + delta);
+            // 在流式传输过程中更新最后一个助手消息，而不是删除重建
+            QTextDocument *doc = ui->messageDisplay->document();
+            
+            // 检查是否有有效的助手消息块可以更新
+            if (m_lastAssistantBlock.isValid() && m_lastAssistantBlock.position() < doc->characterCount()) {
+                // 如果块仍然有效，直接更新该块的内容
+                QTextCursor cursor(m_lastAssistantBlock);
+                
+                // 选择整个块并替换内容
+                cursor.select(QTextCursor::BlockUnderCursor);
+                
+                QString newAssistantMessage = QString("<div class='streaming-assistant' style='margin: 8px 0; padding: 10px; background-color: %1; border-radius: 8px; border-left: 4px solid %2;'><strong style='color: %3;'>Assistant:</strong><br>%4</div>")
+                                           .arg("#f5f5f5")  // light gray background
+                                           .arg("#4caf50")  // green left border
+                                           .arg("#388e3c")  // dark green text
+                                           .arg(m_currentStreamingBuffer);
+                
+                cursor.insertHtml(newAssistantMessage);
+            } else {
+                // 如果无法定位到最后的助手块，则尝试查找包含'streaming-assistant'类的块
+                QTextBlock block = doc->findBlockByLineNumber(doc->lineCount() - 1);
+                bool updatedExistingBlock = false;
+                
+                // 从文档末尾向开头搜索包含'streaming-assistant'类的块
+                while (block.isValid() && block.blockNumber() >= 0) {
+                    if (block.text().contains("Assistant:")) {
+                        QTextCursor cursor(block);
+                        cursor.select(QTextCursor::BlockUnderCursor);
+                        
+                        QString newAssistantMessage = QString("<div class='streaming-assistant' style='margin: 8px 0; padding: 10px; background-color: %1; border-radius: 8px; border-left: 4px solid %2;'><strong style='color: %3;'>Assistant:</strong><br>%4</div>")
+                                                       .arg("#f5f5f5")  // light gray background
+                                                       .arg("#4caf50")  // green left border
+                                                       .arg("#388e3c")  // dark green text
+                                                       .arg(m_currentStreamingBuffer);
+                        
+                        cursor.insertHtml(newAssistantMessage);
+                        m_lastAssistantBlock = block;
+                        updatedExistingBlock = true;
+                        break;
+                    }
+                    
+                    if (block.blockNumber() == 0) break;
+                    block = block.previous();
+                }
+                
+                // 如果没有找到现有的助手消息块，则追加新消息
+                if (!updatedExistingBlock) {
+                    QString newAssistantMessage = QString("<div class='streaming-assistant' style='margin: 8px 0; padding: 10px; background-color: %1; border-radius: 8px; border-left: 4px solid %2;'><strong style='color: %3;'>Assistant:</strong><br>%4</div>")
+                                           .arg("#f5f5f5")  // light gray background
+                                           .arg("#4caf50")  // green left border
+                                           .arg("#388e3c")  // dark green text
+                                           .arg(m_currentStreamingBuffer);
+                    
+                    ui->messageDisplay->append(newAssistantMessage);
+                    
+                    // 更新最后的助手块引用
+                    m_lastAssistantBlock = doc->lastBlock();
+                }
+            }
         }
-
-        // 将光标设置回编辑器并确保可见
-        ui->messageDisplay->setTextCursor(cursor);
+        
+        // 确保滚动到底部
+        ui->messageDisplay->moveCursor(QTextCursor::End);
         ui->messageDisplay->ensureCursorVisible();
     }
 
@@ -212,7 +366,7 @@ namespace WinGuider {
         }
 
         ui->messageDisplay->clear();
-        ui->messageDisplay->append("Conversation '" + conv.name + "' created. Ready to chat!");
+        ui->messageDisplay->append("<div style='color: green; font-weight: bold; margin: 10px 0;'>-- Conversation '" + conv.name + "' created. Ready to chat! --</div>");
     }
 
     void ChatArea::onConversationChanged(int index) {
@@ -240,12 +394,12 @@ namespace WinGuider {
             ui->inputField->setEnabled(true);
             ui->sendButton->setEnabled(true);
             ui->messageDisplay->clear();
-            ui->messageDisplay->append("Switched to conversation: " + conv.name);
+            ui->messageDisplay->append("<div style='color: blue; font-weight: bold; margin: 10px 0;'>-- Switched to conversation: " + conv.name + " --</div>");
             qDebug() << "Selected conversation:" << conv.name << "(" << conv.id << ")";
         }
     }
 
-    void ChatArea::loadConversations() const {
+    void ChatArea::loadConversations() {
         auto &manager = WinGuider::Core::ConversationManager::ConversationManager::instance();
         const auto conversations = manager.getConversations();
 
@@ -290,7 +444,13 @@ namespace WinGuider {
         };
 
         // 使用弱指针防止对象销毁时的悬垂指针
-        QPointer weakThis = this;
+        QPointer<ChatArea> weakThis = this;
+
+        qDebug() << "About to call AIService::chatAsync with params:" 
+                 << "conversationId:" << m_conversationId 
+                 << "botId:" << m_botId 
+                 << "userId:" << m_userId 
+                 << "content:" << content;
 
         // 异步调用 AIService::chatAsync 发起对话（开启流式）
         m_currentRequestId = WinGuider::Core::HttpService::AIService::chatAsync(
@@ -301,19 +461,32 @@ namespace WinGuider {
             meta_data,
             true,          // 开启流式
             [weakThis](const QString &event, const QJsonObject &data) {
-                if (!weakThis) return;
+                if (!weakThis) {
+                    qDebug() << "Weak pointer expired in event callback";
+                    return;
+                }
+                // 直接调用，而不是通过QMetaObject::invokeMethod，因为QPointer已经处理了对象生命周期
                 weakThis->onEventReceived(event, data);
             },
             [weakThis](const QByteArray &chunk) {
-                if (!weakThis) return;
+                if (!weakThis) {
+                    qDebug() << "Weak pointer expired in chunk callback";
+                    return;
+                }
+                // 直接调用，而不是通过QMetaObject::invokeMethod
                 weakThis->onChunkReceived(chunk);
             },
             [weakThis](const WinGuider::Core::HttpService::HttpResponse &resp) {
-                if (!weakThis) return;
+                if (!weakThis) {
+                    qDebug() << "Weak pointer expired in completion callback";
+                    return;
+                }
+                // 直接调用，而不是通过QMetaObject::invokeMethod
                 weakThis->onChatComplete(resp);
             }
         );
 
+        qDebug() << "Called AIService::chatAsync, request ID:" << m_currentRequestId;
         return uuid;
     }
     QString ChatArea::takeWaitingUserMessage(const QString &uuid) {

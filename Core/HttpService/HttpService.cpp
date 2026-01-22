@@ -240,9 +240,6 @@ namespace WinGuider::Core::HttpService {
         t->setSingleShot(true);
         QObject::connect(t, &QTimer::timeout, reply, [reply]() { reply->abort(); });
         QObject::connect(reply, &QNetworkReply::finished, t, &QTimer::stop);
-        QObject::connect(reply, &QNetworkReply::finished, t, [&t]() {
-            t->deleteLater();
-        });
         t->start(timeoutMs);
         return id;
     }
@@ -259,9 +256,6 @@ namespace WinGuider::Core::HttpService {
         t->setSingleShot(true);
         QObject::connect(t, &QTimer::timeout, reply, [reply]() { reply->abort(); });
         QObject::connect(reply, &QNetworkReply::finished, t, &QTimer::stop);
-        QObject::connect(reply, &QNetworkReply::finished, t, [&t]() {
-            t->deleteLater();
-        });
         t->start(timeoutMs);
         return id;
     }
@@ -281,15 +275,13 @@ namespace WinGuider::Core::HttpService {
         auto *t = new QTimer(reply);
         t->setSingleShot(true);
         QObject::connect(t, &QTimer::timeout, reply, [reply]() { reply->abort(); });
-        QObject::connect(reply, &QNetworkReply::finished, t, [&t]() {
-            t->stop();
-        });
+        QObject::connect(reply, &QNetworkReply::finished, t, &QTimer::stop);
         // 支持流式读取：将 reply 的 readyRead 事件按 request id 分发
         QObject::connect(reply, &QNetworkReply::readyRead, [this, reply, id] {
             if (const QByteArray chunk = reply->readAll(); !chunk.isEmpty())
                 emit rawReplyReady(id, chunk);
         });
-        t->setInterval(timeoutMs);
+        t->start(timeoutMs);  // 修复：启动定时器
         return id;
     }
 
@@ -305,9 +297,6 @@ namespace WinGuider::Core::HttpService {
         t->setSingleShot(true);
         QObject::connect(t, &QTimer::timeout, reply, [reply]() {reply->abort();});
         QObject::connect(reply, &QNetworkReply::finished, t, &QTimer::stop);
-        QObject::connect(reply, &QNetworkReply::finished, t, [&t]() {
-            t->deleteLater();
-        });
         t->start(timeoutMs);
         return id;
     }
@@ -322,9 +311,6 @@ namespace WinGuider::Core::HttpService {
         t->setSingleShot(true);
         QObject::connect(t, &QTimer::timeout, reply, [reply] { reply->abort(); });
         QObject::connect(reply, &QNetworkReply::finished, t, &QTimer::stop);
-        QObject::connect(reply, &QNetworkReply::finished, t, [&t]() {
-            t->deleteLater();
-        });
         t->start(timeoutMs);
         return id;
     }
