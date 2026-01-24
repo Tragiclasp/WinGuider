@@ -4,9 +4,11 @@ namespace WinGuider::Core::Test {
     int WinOperationTest(int &argc, char *argv[]) {
         try {
             WinOperation::BasicCmdArg basicArg = WinOperation::OpenSettings();
-            basicArg = WinOperation::ClickContainer(basicArg, L"系统");
-            basicArg = WinOperation::ClickContainer(basicArg, L"系统信息");
-            basicArg = WinOperation::ClickContainer(basicArg, L"设备管理器");
+            basicArg = WinOperation::ClickContainer(basicArg, L"个性化");
+            basicArg = WinOperation::ClickContainer(basicArg, L"颜色");
+            basicArg = WinOperation::SetContainer(basicArg, L"选择模式");
+            basicArg = WinOperation::SetExpColState(basicArg, L"exp");
+            basicArg = WinOperation::ClickContainer(basicArg, L"浅色");
             // 释放资源
             basicArg.pAutomation->Release();
             basicArg.pWindow->Release();

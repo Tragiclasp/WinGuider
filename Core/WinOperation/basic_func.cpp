@@ -250,7 +250,7 @@ IUIAutomationElement* WinGuider::Core::WinOperation::ScrollForElement(
     }
     // 模拟鼠标滚轮滚动
     SetCursorPos((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
-    //for (int i = 0; i < 10; i++) {
+    
     double crtValue = 0, minValue = 0, maxValue = 0;
     pRangeValue->get_CurrentValue(&crtValue);
     pRangeValue->get_CurrentMinimum(&minValue);
@@ -264,12 +264,13 @@ IUIAutomationElement* WinGuider::Core::WinOperation::ScrollForElement(
         Sleep(20);
         pRangeValue->get_CurrentValue(&crtValue);
     }
-    while (crtValue < maxValue) {
+    while (crtValue <= maxValue) {
         IUIAutomationElement* pFoundElement = ScrollForElement(pElements, pScrolls, numElements, numScrolls, crtScroll + 1);
         if (pFoundElement) {
             pScroll->Release();
             return pFoundElement;
         }
+        if (crtValue == maxValue) break;
         INPUT input = {0};
         input.type = INPUT_MOUSE;
         input.mi.dwFlags = MOUSEEVENTF_WHEEL;
