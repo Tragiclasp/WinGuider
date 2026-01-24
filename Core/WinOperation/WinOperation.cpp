@@ -189,3 +189,10 @@ WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::SetExp
     pExpandCollapse->Release();
     return basicArg;
 }
+
+RECT WinGuider::Core::WinOperation::GetContainerRect(BasicCmdArg basicArg) {
+    RECT rect;
+    HRESULT hr = basicArg.pContainer->get_CurrentBoundingRectangle(&rect);
+    if (FAILED(hr)) throw WinOperationException(L"GetContainerRect: Failed to get bounding rectangle.", FAILED_TO_GET_RECT);
+    return rect;
+}
