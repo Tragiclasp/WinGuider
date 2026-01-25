@@ -70,7 +70,8 @@ find_program(LRELEASE_EXECUTABLE lrelease)
 
 set(EXPOSE_HEADER
         Core/Header/HttpService/AIService.h Core/Header/HttpService.h Core/Header/Language.h Core/Header/WinOperation.h Core/Header/ConversationManager.h
-        UI/Header/ChatArea.h UI/Header/MainWindow.h UI/Header/Preference.h UI/Header/Tools.h
+        UI/Header/ChatArea.h UI/Header/ChatArea/MessageView.h
+        UI/Header/MainWindow.h
         Theme/Header/ThemeManager.h
 )
 include_directories(UI/Header Core/Header Theme/Header)
@@ -102,8 +103,7 @@ set(TS_FILES
 set(UI
         UI/MainWindow/MainWindow.cpp UI/MainWindow/MainWindow.ui
         UI/ChatArea/ChatArea.cpp UI/ChatArea/ChatArea.ui
-        UI/Tools/Tools.cpp UI/Tools/Tools.ui
-        UI/Preference/Preference.cpp UI/Preference/Preference.ui
+        UI/ChatArea/MessageView/MessageView.cpp UI/ChatArea/MessageView/MessageView.ui
 )
 
 set(THEME
