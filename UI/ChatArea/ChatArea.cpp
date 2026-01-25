@@ -10,6 +10,7 @@
 namespace WinGuider {
     ChatArea::ChatArea(QWidget *parent) : QWidget(parent), ui(new Ui::ChatArea), m_botId("7594006942637490227"), m_userId("WinGuiderUser") {
         ui->setupUi(this);
+        connectEvent();
     }
 
     ChatArea::~ChatArea() {
@@ -19,6 +20,9 @@ namespace WinGuider {
     // private methods
     void ChatArea::connectEvent() {
         connect(this, &ChatArea::conversationChanged, this, &ChatArea::onConversationChanged);
+        connect(ui->newConversationButton, &QPushButton::clicked, this, &ChatArea::onNewConversation);
+        connect(ui->deleteConversationButton, &QPushButton::clicked, this, &ChatArea::onDeleteConversation);
+        connect(ui->conversationSelect, &QComboBox::currentIndexChanged, this, &ChatArea::onConversationChanged);
     }
     void ChatArea::updateConversations() {
         const auto &manager = WinGuider::Core::ConversationManager::ConversationManager::instance();
@@ -60,7 +64,6 @@ namespace WinGuider {
             ui->conversationSelect->blockSignals(true);
             ui->conversationSelect->setCurrentIndex(index);
             ui->conversationSelect->blockSignals(false);
-            emit conversationChanged(index);
         }
     }
     void ChatArea::onConversationChanged(int index) {
