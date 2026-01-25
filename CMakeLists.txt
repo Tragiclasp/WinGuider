@@ -78,8 +78,7 @@ include_directories(UI/Header Core/Header Theme/Header)
 
 set(WIN_OPERATION_CORE
         Core/WinOperation/basic_func.h Core/WinOperation/exceptions.h Core/WinOperation/framework.h
-        Core/WinOperation/basic_func.cpp
-        Core/WinOperation/WinOperation.cpp
+        Core/WinOperation/basic_func.cpp Core/WinOperation/exceptions.cpp Core/WinOperation/WinOperation.cpp
 )
 set(HTTP_SERVICE_CORE
         Core/HttpService/HttpService.cpp Core/HttpService/AIService/AIService.cpp
