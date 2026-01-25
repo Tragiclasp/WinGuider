@@ -6,6 +6,7 @@
 #define WINGUIDER_MESSAGEVIEW_H
 
 #include <QWidget>
+#include <QStringListModel>
 
 namespace WinGuider {
     QT_BEGIN_NAMESPACE
@@ -27,9 +28,22 @@ namespace WinGuider {
     private:
         Ui::MessageView *ui;
 
+    private:
+        QStringListModel *model;
+        bool isStreaming;
+
+        QString m_currentStreamingBuffer;  // 用于拼接 message.delta
+
     public:
         void clearCurrentConversation();
         void changeCurrentConversation(const QString &name);
+        void displaySelfMessage(const QString &text);
+        void startDisplayStreamingText();
+        void displayStreamingDelta(const QString &delta);
+        void displayTime(qint64 time);
+        void showFailedInfo(const QString &text);
+        void showSuccessInfo(const QString &text);
+        void endDisplayStreamingText();
     };
 } // WinGuider
 

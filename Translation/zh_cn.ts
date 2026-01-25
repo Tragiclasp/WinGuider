@@ -15,14 +15,14 @@
     </message>
     <message>
         <location filename="../ChatArea.old.ui" line="81"/>
-        <location filename="../UI/ChatArea/ChatArea.ui" line="50"/>
+        <location filename="../UI/ChatArea/ChatArea.ui" line="38"/>
         <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_ChatArea.h" line="139"/>
         <source>New</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../ChatArea.old.ui" line="100"/>
-        <location filename="../UI/ChatArea/ChatArea.ui" line="57"/>
+        <location filename="../UI/ChatArea/ChatArea.ui" line="45"/>
         <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_ChatArea.h" line="140"/>
         <source>Delete</source>
         <translation type="unfinished"></translation>
@@ -63,33 +63,33 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../UI/ChatArea/ChatArea.cpp" line="34"/>
+        <location filename="../UI/ChatArea/ChatArea.cpp" line="45"/>
         <source>No Conversation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../UI/ChatArea/ChatArea.cpp" line="55"/>
+        <location filename="../UI/ChatArea/ChatArea.cpp" line="65"/>
         <source>New Conversation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../UI/ChatArea/ChatArea.cpp" line="55"/>
+        <location filename="../UI/ChatArea/ChatArea.cpp" line="65"/>
         <source>Enter conversation name:</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../UI/ChatArea/ChatArea.cpp" line="98"/>
-        <location filename="../UI/ChatArea/ChatArea.cpp" line="107"/>
+        <location filename="../UI/ChatArea/ChatArea.cpp" line="108"/>
+        <location filename="../UI/ChatArea/ChatArea.cpp" line="117"/>
         <source>Delete Conversation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../UI/ChatArea/ChatArea.cpp" line="98"/>
+        <location filename="../UI/ChatArea/ChatArea.cpp" line="108"/>
         <source>No conversation selected to delete.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../UI/ChatArea/ChatArea.cpp" line="108"/>
+        <location filename="../UI/ChatArea/ChatArea.cpp" line="118"/>
         <source>Are you sure you want to delete the conversation</source>
         <translation type="unfinished"></translation>
     </message>
@@ -124,9 +124,20 @@
 <context>
     <name>WinGuider::MessageView</name>
     <message>
-        <location filename="../UI/ChatArea/MessageView/MessageView.ui" line="17"/>
-        <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_MessageView.h" line="35"/>
+        <location filename="../UI/ChatArea/MessageView/MessageView.ui" line="14"/>
+        <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_MessageView.h" line="62"/>
         <source>MessageView</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../UI/ChatArea/MessageView/MessageView.ui" line="26"/>
+        <location filename="../cmake-build-debug---qt/WinGuider_autogen/include/ui_MessageView.h" line="63"/>
+        <source>No conversation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../UI/ChatArea/MessageView/MessageView.cpp" line="25"/>
+        <source>No Conversation</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
