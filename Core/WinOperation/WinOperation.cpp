@@ -3,120 +3,16 @@
 namespace WinGuider::Core::Test {
     int WinOperationTest(int &argc, char *argv[]) {
         try {
-            WinOperation::OpenSettingsResult result = WinOperation::OpenSettings();
-            IUIAutomationElement* pContainer = nullptr;
-            // 查找“HDR”元素
-            for (int i = 0; i < 20; i++) {
-                pContainer = WinOperation::FindElementByName(
-                    result.pAutomation, result.pSettingsWindow, L"个性化"
-                );
-                if (pContainer) break;
-                std::this_thread::sleep_for(std::chrono::milliseconds(500));
-            }
-            
-            if (!pContainer) {
-                std::cout << "Element '个性化' not found." << std::endl;
-                result.pSettingsWindow->Release();
-                result.pAutomation->Release();
-                return -2;
-            }
-            /*
-            IUIAutomationTogglePattern* pToggle = (IUIAutomationTogglePattern*)WinOperation::FindControlByType(
-                result.pAutomation, pContainer, UIA_TogglePatternId);
-            if (!pToggle) {
-                std::cout << "TogglePattern control not found." << std::endl;
-                result.pSettingsWindow->Release();
-                result.pAutomation->Release();
-                return -3;
-            }
-            // 切换夜间模式
-            pToggle->Toggle();
-            pToggle->Release();
-            */
-            RECT rect;
-            HRESULT hr = pContainer->get_CurrentBoundingRectangle(&rect);
-            if (FAILED(hr)) {
-                std::cout << "Failed to get bounding rectangle." << std::endl;
-                result.pSettingsWindow->Release();
-                result.pAutomation->Release();
-                return -5;
-            }
-            std::cout << "Bounding Rectangle: (" << rect.left << ", " << rect.top << ") - ("
-                      << rect.right << ", " << rect.bottom << ")" << std::endl;
-            /*
-            IUIAutomationInvokePattern* pButton = (IUIAutomationInvokePattern*)WinOperation::FindControlByType(
-                result.pAutomation, pContainer, UIA_InvokePatternId);
-            if (!pButton) {
-                std::cout << "InvokePattern control not found." << std::endl;
-                return -4;
-            }
-            pButton->Invoke();
-            pButton->Release();
-            */
-            /*
-            IUIAutomationRangeValuePattern* pRange = (IUIAutomationRangeValuePattern*)WinOperation::FindControlByType(
-                result.pAutomation, pContainer, UIA_RangeValuePatternId);
-            if (!pRange) {
-                std::cout << "RangeValuePattern control not found." << std::endl;
-                result.pSettingsWindow->Release();
-                result.pAutomation->Release();
-                return -6;
-            }
-            // 设置亮度为100%
-            pRange->SetValue(100.0);
-            pRange->Release();
-            */
-            /*
-            IUIAutomationExpandCollapsePattern* pExpandCollapse = (IUIAutomationExpandCollapsePattern*)WinOperation::FindControlByType(
-                result.pAutomation, pContainer, UIA_ExpandCollapsePatternId);
-            if (!pExpandCollapse) {
-                std::cout << "ExpandCollapsePattern control not found." << std::endl;
-                result.pSettingsWindow->Release();
-                result.pAutomation->Release();
-                return -7;
-            }
-            // 展开该控件
-            pExpandCollapse->Expand();
-            pExpandCollapse->Release();
-
-            IUIAutomationElement* pExpandedElement = WinOperation::FindElementByName(
-                result.pAutomation, pContainer, L"125%"
-            );
-            if (!pExpandedElement) {
-                std::cout << "Element '125%' not found." << std::endl;
-                result.pSettingsWindow->Release();
-                result.pAutomation->Release();
-                return -8;
-            }
-
-            hr = pExpandedElement->get_CurrentBoundingRectangle(&rect);
-            if (FAILED(hr)) {
-                std::cout << "Failed to get bounding rectangle of '125%'." << std::endl;
-                pExpandedElement->Release();
-                result.pSettingsWindow->Release();
-                result.pAutomation->Release();
-                return -9;
-            }
-            std::cout << "200% Bounding Rectangle: (" << rect.left << ", " << rect.top << ") - ("
-                      << rect.right << ", " << rect.bottom << ")" << std::endl;
-            pExpandedElement->Release();
-            */
-            HWND hWnd = nullptr;
-            result.pSettingsWindow->get_CurrentNativeWindowHandle((UIA_HWND*)&hWnd);
-            SetForegroundWindow(hWnd);
-            Sleep(500);
-
-            SetCursorPos((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
-            INPUT input[2] = {0};
-            input[0].type = INPUT_MOUSE;
-            input[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
-            input[1].type = INPUT_MOUSE;
-            input[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
-            SendInput(2, input, sizeof(INPUT));
-            
-            pContainer->Release();
-            result.pSettingsWindow->Release();
-            result.pAutomation->Release();
+            WinOperation::BasicCmdArg basicArg = WinOperation::OpenSettings();
+            basicArg = WinOperation::ClickContainer(basicArg, L"个性化");
+            basicArg = WinOperation::ClickContainer(basicArg, L"颜色");
+            basicArg = WinOperation::SetContainer(basicArg, L"选择模式");
+            basicArg = WinOperation::SetExpColState(basicArg, L"exp");
+            basicArg = WinOperation::ClickContainer(basicArg, L"浅色");
+            // 释放资源
+            basicArg.pAutomation->Release();
+            basicArg.pWindow->Release();
+            basicArg.pContainer->Release();
         } catch (WinOperationException &e) {
             std::cerr << "WinOperationException caught: " << e.what() << " (type " << e.type << ")" << std::endl;
             return e.type;
@@ -127,8 +23,178 @@ namespace WinGuider::Core::Test {
         return 0;
     }
 }
-/*
+
 int main(int argc, char *argv[]) {
     return WinGuider::Core::Test::WinOperationTest(argc, argv);
 }
-*/
+
+WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::OpenSettings() {
+    IUIAutomation* pAutomation = nullptr;
+    try {
+        pAutomation = GetAutomationPtr();
+    } catch (WinOperationException &e) {
+        throw; // 重新抛出异常
+    }
+
+    // 打开显示设置页面
+    ShellExecuteA(NULL, "open", "ms-settings:home", NULL, NULL, SW_SHOWNORMAL);
+
+    // 等待“设置”窗口出现（循环查找，最多10秒）
+    IUIAutomationElement* pSettingsWindow = nullptr;
+    bool found = false;
+    for (int i = 0; i < 20; ++i) {  // 每0.5秒查一次
+        try {
+            pSettingsWindow = SearchForWindowByName(L"设置", pAutomation);
+        } catch (WinOperationException &e) {
+            pAutomation->Release();
+            CoUninitialize();
+            throw; // 重新抛出异常
+        }
+
+        if (pSettingsWindow) {
+            found = true;
+            break;
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    }
+
+    if (!found) {
+        pAutomation->Release();
+        CoUninitialize();
+        throw WinOperationException(L"Settings window not found. Please check the language or manually open the settings window to confirm the title.", 
+            SETTINGS_WINDOW_NOT_FOUND);
+    }
+    return (BasicCmdArg){pAutomation, pSettingsWindow, nullptr};
+}
+
+WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::ExecuteCommand(BasicCmdArg basicArg, std::vector<std::wstring> command) {
+    if (command.empty()) return (BasicCmdArg){nullptr, nullptr, nullptr};
+    std::wstring func = command[0];
+    try {
+        if (func == L"opensettings") return OpenSettings();
+        if (func == L"setcontainer" && command.size() >= 2) return SetContainer(basicArg, command[1].c_str());
+        if (func == L"clickcontainer" && command.size() >= 2) return ClickContainer(basicArg, command[1].c_str());
+        if (func == L"settogglestate" && command.size() >= 2) return SetToggleState(basicArg, command[1].c_str());
+        if (func == L"setexpcolstate" && command.size() >= 2) return SetExpColState(basicArg, command[1].c_str());
+    } catch (WinOperationException &e) {
+        throw; // 重新抛出异常
+    }
+    return (BasicCmdArg){nullptr, nullptr, nullptr};
+}
+
+WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::SetContainer(BasicCmdArg basicArg, const wchar_t* containerName) {
+    IUIAutomationElement* pContainer = nullptr;
+    for (int i = 0; i < 20; i++) {
+        try {
+            pContainer = FindElementByName(basicArg.pAutomation, basicArg.pWindow, containerName);
+        } catch (WinOperationException &e) {
+            throw; // 重新抛出异常
+        }
+        if (pContainer) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    }
+    return (BasicCmdArg){basicArg.pAutomation, basicArg.pWindow, pContainer};
+}
+
+WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::ClickContainer(BasicCmdArg basicArg, const wchar_t* containerName) {
+    try { // 设置容器
+        basicArg = SetContainer(basicArg, containerName);
+    } catch (WinOperationException &e) {
+        throw; // 重新抛出异常
+    }
+    if (!basicArg.pContainer) {
+        throw WinOperationException(L"ClickContainer: Container not found.", CONTAINER_NOT_FOUND);
+    }
+    // 获取窗口句柄并置前
+    HWND hwnd = nullptr;
+    basicArg.pWindow->get_CurrentNativeWindowHandle((UIA_HWND*)&hwnd);
+    SetForegroundWindow(hwnd);
+    Sleep(500);
+    // 获取控件位置
+    RECT rect;
+    HRESULT hr = basicArg.pContainer->get_CurrentBoundingRectangle(&rect);
+    if (FAILED(hr)) throw WinOperationException(L"ClickContainer: Failed to get bounding rectangle.", FAILED_TO_GET_RECT);
+    // 模拟点击
+    SetCursorPos((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+    INPUT input[2] = {0};
+    input[0].type = INPUT_MOUSE;
+    input[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
+    input[1].type = INPUT_MOUSE;
+    input[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
+    SendInput(2, input, sizeof(INPUT));
+    return basicArg;
+}
+
+WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::SetToggleState(BasicCmdArg basicArg, const wchar_t* state) {
+    IUIAutomationTogglePattern* pToggle = nullptr;
+    try {
+        pToggle = (IUIAutomationTogglePattern*)FindControlByType(basicArg.pAutomation, basicArg.pContainer, UIA_TogglePatternId);
+    } catch (WinOperationException &e) {
+        throw; // 重新抛出异常
+    }
+    if (!pToggle) throw WinOperationException(L"SetToggleState: TogglePattern control not found.", TOGGLE_NOT_FOUND);
+
+    if (wcscmp(state, L"on") == 0) {
+        ToggleState currentState;
+        HRESULT hr = pToggle->get_CurrentToggleState(&currentState);
+        if (FAILED(hr)) {
+            pToggle->Release();
+            throw WinOperationException(L"SetToggleState: Failed to get current toggle state.", FAILED_TO_GET_TOGGLE_STATE);
+        }
+        if (currentState != ToggleState_On) pToggle->Toggle();
+    } else if (wcscmp(state, L"off") == 0) {
+        ToggleState currentState;
+        HRESULT hr = pToggle->get_CurrentToggleState(&currentState);
+        if (FAILED(hr)) {
+            pToggle->Release();
+            throw WinOperationException(L"SetToggleState: Failed to get current toggle state.", FAILED_TO_GET_TOGGLE_STATE);
+        }
+        if (currentState != ToggleState_Off) pToggle->Toggle();
+    } else {
+        pToggle->Release();
+        throw WinOperationException(L"SetToggleState: Invalid toggle state parameter.", INVALID_TOGGLE_STATE);
+    }
+    pToggle->Release();
+    return basicArg;
+}
+
+WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::SetExpColState(BasicCmdArg basicArg, const wchar_t* state) {
+    IUIAutomationExpandCollapsePattern* pExpandCollapse = nullptr;
+    try {
+        pExpandCollapse = (IUIAutomationExpandCollapsePattern*)FindControlByType(basicArg.pAutomation, basicArg.pContainer, UIA_ExpandCollapsePatternId);
+    } catch (WinOperationException &e) {
+        throw; // 重新抛出异常
+    }
+    if (!pExpandCollapse) throw WinOperationException(L"SetExpColState: ExpandCollapsePattern control not found.", EXPCOLL_NOT_FOUND);
+
+    if (wcscmp(state, L"exp") == 0) {
+        ExpandCollapseState currentState;
+        HRESULT hr = pExpandCollapse->get_CurrentExpandCollapseState(&currentState);
+        if (FAILED(hr)) {
+            pExpandCollapse->Release();
+            throw WinOperationException(L"SetExpColState: Failed to get current expand/collapse state.", FAILED_TO_GET_EXPCOL_STATE);
+        }
+        if (currentState != ExpandCollapseState_Expanded) pExpandCollapse->Expand();
+    } else if (wcscmp(state, L"col") == 0) {
+        ExpandCollapseState currentState;
+        HRESULT hr = pExpandCollapse->get_CurrentExpandCollapseState(&currentState);
+        if (FAILED(hr)) {
+            pExpandCollapse->Release();
+            throw WinOperationException(L"SetExpColState: Failed to get current expand/collapse state.", FAILED_TO_GET_EXPCOL_STATE);
+        }
+        if (currentState != ExpandCollapseState_Collapsed) pExpandCollapse->Collapse();
+    } else {
+        pExpandCollapse->Release();
+        throw WinOperationException(L"SetExpColState: Invalid expand/collapse state parameter.", INVALID_EXPCOL_STATE);
+    }
+    pExpandCollapse->Release();
+    return basicArg;
+}
+
+RECT WinGuider::Core::WinOperation::GetContainerRect(BasicCmdArg basicArg) {
+    RECT rect;
+    HRESULT hr = basicArg.pContainer->get_CurrentBoundingRectangle(&rect);
+    if (FAILED(hr)) throw WinOperationException(L"GetContainerRect: Failed to get bounding rectangle.", FAILED_TO_GET_RECT);
+    return rect;
+}
