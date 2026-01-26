@@ -4,11 +4,10 @@ namespace WinGuider::Core::Test {
     int WinOperationTest(int &argc, char *argv[]) {
         try {
             WinOperation::BasicCmdArg basicArg = WinOperation::OpenSettings();
-            basicArg = WinOperation::ClickContainer(basicArg, L"个性化");
-            basicArg = WinOperation::ClickContainer(basicArg, L"颜色");
-            basicArg = WinOperation::SetContainer(basicArg, L"选择模式");
-            basicArg = WinOperation::SetExpColState(basicArg, L"exp");
-            basicArg = WinOperation::ClickContainer(basicArg, L"浅色");
+            basicArg = WinOperation::ClickContainer(basicArg, L"系统");
+            basicArg = WinOperation::ClickContainer(basicArg, L"屏幕");
+            basicArg = WinOperation::SetContainer(basicArg, L"亮度");
+            basicArg = WinOperation::SetRangeValue(basicArg, L"50");
             // 释放资源
             basicArg.pAutomation->Release();
             basicArg.pWindow->Release();
@@ -23,11 +22,11 @@ namespace WinGuider::Core::Test {
         return 0;
     }
 }
-
+/*
 int main(int argc, char *argv[]) {
     return WinGuider::Core::Test::WinOperationTest(argc, argv);
 }
-
+*/
 WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::OpenSettings() {
     IUIAutomation* pAutomation = nullptr;
     try {
@@ -197,4 +196,22 @@ RECT WinGuider::Core::WinOperation::GetContainerRect(BasicCmdArg basicArg) {
     HRESULT hr = basicArg.pContainer->get_CurrentBoundingRectangle(&rect);
     if (FAILED(hr)) throw WinOperationException(L"GetContainerRect: Failed to get bounding rectangle.", FAILED_TO_GET_RECT);
     return rect;
+}
+
+WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::SetRangeValue(BasicCmdArg basicArg, const wchar_t* value) {
+    try {
+        IUIAutomationRangeValuePattern* pRangeValue = (IUIAutomationRangeValuePattern*)FindControlByType(basicArg.pAutomation, basicArg.pContainer, UIA_RangeValuePatternId);
+        if (!pRangeValue) throw WinOperationException(L"SetRangeValue: RangeValuePattern control not found.", RANGEVALUE_NOT_FOUND);
+
+        double val = wcstod(value, nullptr);
+        HRESULT hr = pRangeValue->SetValue(val);
+        if (FAILED(hr)) {
+            pRangeValue->Release();
+            throw WinOperationException(L"SetRangeValue: Failed to set range value.", FAILED_TO_SET_RANGEVALUE);
+        }
+        pRangeValue->Release();
+    } catch (WinOperationException &e) {
+        throw; // 重新抛出异常
+    }
+    return basicArg;
 }

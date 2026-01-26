@@ -20,6 +20,7 @@ namespace WinGuider::Core::WinOperation {
     BasicCmdArg SetToggleState(BasicCmdArg basicArg, const wchar_t* state);
     BasicCmdArg SetExpColState(BasicCmdArg basicArg, const wchar_t* state);
     RECT        GetContainerRect(BasicCmdArg basicArg);
+    BasicCmdArg SetRangeValue(BasicCmdArg basicArg, const wchar_t* value);
 }
 
 #endif //WINGUIDER_WINOPERATION_H

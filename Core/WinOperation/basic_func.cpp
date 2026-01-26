@@ -242,7 +242,7 @@ IUIAutomationElement* WinGuider::Core::WinOperation::ScrollForElement(
         pScroll->Release();
         return ScrollForElement(pElements, pScrolls, numElements, numScrolls, crtScroll + 1);
     }
-
+    
     IUIAutomationRangeValuePattern* pRangeValue = (IUIAutomationRangeValuePattern*)GetControlByType(pScroll, UIA_RangeValuePatternId);
     if (!pRangeValue) {
         pScroll->Release();
