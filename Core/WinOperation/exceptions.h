@@ -18,6 +18,7 @@
 #define FAILED_TO_GET_EXPCOL_STATE  14 // 获取 ExpandCollapse 状态失败
 #define RANGEVALUE_NOT_FOUND        15 // 未找到 RangeValue 控件
 #define FAILED_TO_SET_RANGEVALUE    16 // 设置 RangeValue 失败
+#define CONTROL_WINDOW_NOT_FOUND    17 // 未找到控制面板窗口
 
 #include "framework.h"
 

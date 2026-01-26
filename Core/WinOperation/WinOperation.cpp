@@ -3,11 +3,10 @@
 namespace WinGuider::Core::Test {
     int WinOperationTest(int &argc, char *argv[]) {
         try {
-            WinOperation::BasicCmdArg basicArg = WinOperation::OpenSettings();
-            basicArg = WinOperation::ClickContainer(basicArg, L"系统");
-            basicArg = WinOperation::ClickContainer(basicArg, L"屏幕");
-            basicArg = WinOperation::SetContainer(basicArg, L"亮度");
-            basicArg = WinOperation::SetRangeValue(basicArg, L"50");
+            WinOperation::BasicCmdArg basicArg = WinOperation::OpenControl();
+            basicArg = WinOperation::ClickContainer(basicArg, L"系统和安全");
+            basicArg = WinOperation::ClickContainer(basicArg, L"电源选项");
+            basicArg = WinOperation::ClickContainer(basicArg, L"选择关闭笔记本计算机盖的功能");
             // 释放资源
             basicArg.pAutomation->Release();
             basicArg.pWindow->Release();
@@ -218,4 +217,44 @@ WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::SetRan
         throw; // 重新抛出异常
     }
     return basicArg;
+}
+
+WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::OpenControl() {
+    IUIAutomation* pAutomation = nullptr;
+    try {
+        pAutomation = GetAutomationPtr();
+    } catch (WinOperationException &e) {
+        throw; // 重新抛出异常
+    }
+
+    // 打开控制面板
+    ShellExecuteA(NULL, "open", "control", NULL, NULL, SW_SHOWNORMAL);
+
+    // 等待“控制面板”窗口出现（循环查找，最多10秒）
+    IUIAutomationElement* pControlPanelWindow = nullptr;
+    bool found = false;
+    for (int i = 0; i < 20; ++i) {  // 每0.5秒查一次
+        try {
+            pControlPanelWindow = SearchForWindowByName(L"控制面板", pAutomation);
+        } catch (WinOperationException &e) {
+            pAutomation->Release();
+            CoUninitialize();
+            throw; // 重新抛出异常
+        }
+
+        if (pControlPanelWindow) {
+            found = true;
+            break;
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    }
+
+    if (!found) {
+        pAutomation->Release();
+        CoUninitialize();
+        throw WinOperationException(L"Control Panel window not found. Please check the language or manually open the control panel window to confirm the title.", 
+            CONTROL_WINDOW_NOT_FOUND);
+    }
+    return (BasicCmdArg){pAutomation, pControlPanelWindow, nullptr};
 }

@@ -23,3 +23,7 @@ setexpcolstate exp/col // 展开/收起
 ```
 setrangevalue <Value>
 ```
+## 打开控制面板
+```
+opencontrol
+```
