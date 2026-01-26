@@ -2,81 +2,38 @@
 <ui version="4.0">
  <class>WinGuider::ChatArea</class>
  <widget class="QWidget" name="WinGuider::ChatArea">
+  <property name="windowModality">
+   <enum>Qt::WindowModality::NonModal</enum>
+  </property>
   <property name="geometry">
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>800</width>
-    <height>600</height>
+    <width>847</width>
+    <height>671</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Chat Area</string>
+   <string>ChatArea</string>
   </property>
   <layout class="QVBoxLayout" name="mainLayout">
    <property name="spacing">
-    <number>6</number>
-   </property>
-   <property name="leftMargin">
-    <number>10</number>
-   </property>
-   <property name="topMargin">
-    <number>10</number>
-   </property>
-   <property name="rightMargin">
-    <number>10</number>
-   </property>
-   <property name="bottomMargin">
-    <number>10</number>
+    <number>4</number>
    </property>
    <item>
-    <layout class="QHBoxLayout" name="conversationLayout">
-     <property name="spacing">
-      <number>6</number>
-     </property>
+    <layout class="QHBoxLayout" name="horizontalLayout" stretch="0,0,0">
      <item>
-      <widget class="QLabel" name="conversationLabel">
-       <property name="text">
-        <string>Conversation:</string>
-       </property>
-       <property name="minimumSize">
-        <size>
-         <width>100</width>
-         <height>0</height>
-        </size>
-       </property>
-       <property name="alignment">
-        <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QComboBox" name="conversationComboBox">
+      <widget class="QComboBox" name="conversationSelect">
        <property name="sizePolicy">
         <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
          <horstretch>0</horstretch>
          <verstretch>0</verstretch>
         </sizepolicy>
        </property>
-       <property name="placeholderText">
-        <string>Select or create a conversation...</string>
-       </property>
       </widget>
      </item>
      <item>
       <widget class="QPushButton" name="newConversationButton">
-       <property name="sizePolicy">
-        <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
-         <horstretch>0</horstretch>
-         <verstretch>0</verstretch>
-        </sizepolicy>
-       </property>
-       <property name="minimumSize">
-        <size>
-         <width>100</width>
-         <height>0</height>
-        </size>
-       </property>
        <property name="text">
         <string>New</string>
        </property>
@@ -84,18 +41,6 @@
      </item>
      <item>
       <widget class="QPushButton" name="deleteConversationButton">
-       <property name="sizePolicy">
-        <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
-         <horstretch>0</horstretch>
-         <verstretch>0</verstretch>
-        </sizepolicy>
-       </property>
-       <property name="minimumSize">
-        <size>
-         <width>100</width>
-         <height>0</height>
-        </size>
-       </property>
        <property name="text">
         <string>Delete</string>
        </property>
@@ -104,159 +49,103 @@
     </layout>
    </item>
    <item>
-    <widget class="QSplitter" name="splitter">
-     <property name="orientation">
-      <enum>Qt::Vertical</enum>
+    <widget class="WinGuider::MessageView" name="messageDisplay" native="true">
+     <property name="sizePolicy">
+      <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+       <horstretch>0</horstretch>
+       <verstretch>0</verstretch>
+      </sizepolicy>
      </property>
-     <widget class="QTextEdit" name="messageDisplay">
-      <property name="sizePolicy">
-       <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-        <horstretch>0</horstretch>
-        <verstretch>2</verstretch>
-       </sizepolicy>
-      </property>
-      <property name="placeholderText">
-       <string>Chat messages will appear here...</string>
-      </property>
-      <property name="readOnly">
-       <bool>true</bool>
-      </property>
-     </widget>
-     <widget class="QWidget" name="inputContainer" native="true">
-      <layout class="QVBoxLayout" name="inputLayout">
-       <property name="spacing">
-        <number>6</number>
+    </widget>
+   </item>
+   <item>
+    <layout class="QVBoxLayout" name="verticalLayout">
+     <item>
+      <widget class="QTextEdit" name="textField">
+       <property name="enabled">
+        <bool>true</bool>
        </property>
-       <property name="leftMargin">
-        <number>0</number>
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
        </property>
-       <property name="topMargin">
-        <number>0</number>
+       <property name="inputMethodHints">
+        <set>Qt::InputMethodHint::ImhNone</set>
        </property>
-       <property name="rightMargin">
-        <number>0</number>
+       <property name="frameShadow">
+        <enum>QFrame::Shadow::Sunken</enum>
        </property>
-       <property name="bottomMargin">
-        <number>0</number>
+       <property name="lineWidth">
+        <number>1</number>
        </property>
+       <property name="sizeAdjustPolicy">
+        <enum>QAbstractScrollArea::SizeAdjustPolicy::AdjustToContents</enum>
+       </property>
+       <property name="readOnly">
+        <bool>false</bool>
+       </property>
+       <property name="textInteractionFlags">
+        <set>Qt::TextInteractionFlag::TextEditorInteraction</set>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <layout class="QHBoxLayout" name="inputAreaButtonLayout" stretch="0,0,0">
        <item>
-        <widget class="QTextEdit" name="inputField">
+        <spacer name="horizontalSpacer">
+         <property name="orientation">
+          <enum>Qt::Orientation::Horizontal</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>40</width>
+           <height>20</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+       <item>
+        <widget class="QPushButton" name="clearButton">
          <property name="sizePolicy">
-          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+          <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
            <horstretch>0</horstretch>
-           <verstretch>1</verstretch>
+           <verstretch>0</verstretch>
           </sizepolicy>
          </property>
-         <property name="maximumHeight">
-          <number>150</number>
-         </property>
-         <property name="placeholderText">
-          <string>Type your message here...</string>
+         <property name="text">
+          <string>Clear</string>
          </property>
         </widget>
        </item>
        <item>
-        <layout class="QHBoxLayout" name="buttonLayout">
-         <property name="spacing">
-          <number>6</number>
+        <widget class="QPushButton" name="sendButton">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
          </property>
-         <item>
-          <spacer name="horizontalSpacer">
-           <property name="orientation">
-            <enum>Qt::Horizontal</enum>
-           </property>
-           <property name="sizeHint" stdset="0">
-            <size>
-             <width>40</width>
-             <height>20</height>
-            </size>
-           </property>
-          </spacer>
-         </item>
-         <item>
-          <widget class="QPushButton" name="clearButton">
-           <property name="sizePolicy">
-            <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
-             <horstretch>0</horstretch>
-             <verstretch>0</verstretch>
-            </sizepolicy>
-           </property>
-           <property name="text">
-            <string>Clear</string>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QPushButton" name="sendButton">
-           <property name="sizePolicy">
-            <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
-             <horstretch>0</horstretch>
-             <verstretch>0</verstretch>
-            </sizepolicy>
-           </property>
-           <property name="minimumSize">
-            <size>
-             <width>100</width>
-             <height>0</height>
-            </size>
-           </property>
-           <property name="text">
-            <string>Send</string>
-           </property>
-          </widget>
-         </item>
-        </layout>
+         <property name="text">
+          <string>Send</string>
+         </property>
+        </widget>
        </item>
-        </layout>
-     </widget>
-    </widget>
+      </layout>
+     </item>
+    </layout>
    </item>
   </layout>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>WinGuider::MessageView</class>
+   <extends>QWidget</extends>
+   <header>ChatArea/MessageView.h</header>
+   <container>1</container>
+  </customwidget>
+ </customwidgets>
  <resources/>
- <connections>
-  <connection>
-   <sender>newConversationButton</sender>
-   <signal>clicked()</signal>
-   <receiver>WinGuider::ChatArea</receiver>
-   <slot>onNewConversation()</slot>
-  </connection>
-  <connection>
-   <sender>conversationComboBox</sender>
-   <signal>currentIndexChanged(int)</signal>
-   <receiver>WinGuider::ChatArea</receiver>
-   <slot>onConversationChanged(int)</slot>
-  </connection>
-  <connection>
-   <sender>sendButton</sender>
-   <signal>clicked()</signal>
-   <receiver>WinGuider::ChatArea</receiver>
-   <slot>onSendMessage()</slot>
-  </connection>
-  <connection>
-   <sender>inputField</sender>
-   <signal>returnPressed()</signal>
-   <receiver>WinGuider::ChatArea</receiver>
-   <slot>onSendMessage()</slot>
-  </connection>
-  <connection>
-   <sender>clearButton</sender>
-   <signal>clicked()</signal>
-   <receiver>WinGuider::ChatArea</receiver>
-   <slot>onClearMessages()</slot>
-  </connection>
-  <connection>
-   <sender>deleteConversationButton</sender>
-   <signal>clicked()</signal>
-   <receiver>WinGuider::ChatArea</receiver>
-   <slot>onDeleteConversation()</slot>
-  </connection>
- </connections>
- <slots>
-  <slot>onNewConversation()</slot>
-  <slot>onConversationChanged(int)</slot>
-  <slot>onSendMessage()</slot>
-  <slot>onClearMessages()</slot>
-  <slot>onDeleteConversation()</slot>
- </slots>
+ <connections/>
 </ui>

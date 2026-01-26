@@ -22,11 +22,15 @@ namespace WinGuider::Core::Test {
         return 0;
     }
 }
-/*
+
+#ifndef QT_WIDGETS_LIB
+
 int main(int argc, char *argv[]) {
     return WinGuider::Core::Test::WinOperationTest(argc, argv);
 }
-*/
+
+#endif
+
 WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::OpenSettings() {
     IUIAutomation* pAutomation = nullptr;
     try {

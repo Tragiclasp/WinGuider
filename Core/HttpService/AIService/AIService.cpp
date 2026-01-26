@@ -2,6 +2,9 @@
 #include <QJsonDocument>
 #include <QHash>
 #include <memory>
+#include <QThread>
+#include <QtConcurrent/QtConcurrent>
+#include <QMetaObject>
 
 // per-request stream buffer for parsing SSE-like event frames
 static QHash<WinGuider::Core::HttpService::AIService::RequestId, QByteArray> s_streamBuffers;
@@ -232,86 +235,93 @@ namespace WinGuider::Core::HttpService::AIService {
         auto onChunkCopy = std::make_shared<std::function<void(const QByteArray &)>>(onChunk);
         auto onCompleteCopy = std::make_shared<std::function<void(const WinGuider::Core::HttpService::HttpResponse &)>>(onComplete);
 
-        // 连接流数据回调（rawReplyReady）与完成回调
+        // 在新线程中处理连接数据流与完成回调的逻辑
+        QFuture<void> future = QtConcurrent::run([reqId, onEventCopy, onChunkCopy, onCompleteCopy, connPtr]() {
+            // 为了安全地在新线程中处理连接，我们使用QMetaObject::invokeMethod确保在正确的线程中执行
+            QMetaObject::invokeMethod(HttpService::instance(), [reqId, onEventCopy, onChunkCopy, onCompleteCopy, connPtr]() {
+                // 连接流数据回调（rawReplyReady）
+                connPtr->first = QObject::connect(HttpService::instance(), &HttpService::rawReplyReady,
+                    [reqId, onEventCopy, onChunkCopy, connPtr](HttpService::RequestId id, const QByteArray &chunk) {
+                         if (id != reqId) return;
+                         if (onChunkCopy && *onChunkCopy && !chunk.isEmpty()) (*onChunkCopy)(chunk);
 
-        connPtr->first = QObject::connect(HttpService::instance(), &HttpService::rawReplyReady,
-                                                             [reqId, onEventCopy, onChunkCopy, connPtr](
-                                                         HttpService::RequestId id, const QByteArray &chunk) {
-                                                                 if (id != reqId) return;
-                                                                 if (onChunkCopy && *onChunkCopy && !chunk.isEmpty()) (*onChunkCopy)(chunk);
+                         if (!onEventCopy || !*onEventCopy || chunk.isEmpty()) return;
 
-                                                                 if (!onEventCopy || !*onEventCopy || chunk.isEmpty()) return;
+                         // 按 SSE / chunked event-stream 格式解析：
+                         // event: <name>\n data: <json>\n\n
+                         QByteArray &buf = s_streamBuffers[reqId];
+                         buf.append(chunk);
 
-                                                                 // 按 SSE / chunked event-stream 格式解析：
-                                                                 // event: <name>\n data: <json>\n\n
-                                                                 QByteArray &buf = s_streamBuffers[reqId];
-                                                                 buf.append(chunk);
+                         while (true) {
+                             qsizetype idx = buf.indexOf("\n\n");
+                             int sepLen = 2;
+                             if (idx == -1) {
+                                 idx = buf.indexOf("\r\n\r\n");
+                                 if (idx != -1) sepLen = 4;
+                             }
+                             if (idx == -1) break;
 
-                                                                 while (true) {
-                                                                     qsizetype idx = buf.indexOf("\n\n");
-                                                                     int sepLen = 2;
-                                                                     if (idx == -1) {
-                                                                         idx = buf.indexOf("\r\n\r\n");
-                                                                         if (idx != -1) sepLen = 4;
-                                                                     }
-                                                                     if (idx == -1) break;
+                             QByteArray eventBlock = buf.left(idx);
+                             buf.remove(0, idx + sepLen);
 
-                                                                     QByteArray eventBlock = buf.left(idx);
-                                                                     buf.remove(0, idx + sepLen);
+                             QList<QByteArray> lines = eventBlock.split('\n');
+                             QString eventName;
+                             QByteArray dataBuf;
+                             for (QByteArray &line: lines) {
+                                 if (line.startsWith("event:")) {
+                                     QByteArray v = line.mid(static_cast<qsizetype>(strlen("event:")));
+                                     eventName = QString::fromUtf8(v).trimmed();
+                                 } else if (line.startsWith("data:")) {
+                                     QByteArray v = line.mid(static_cast<qsizetype>(strlen("data:")));
+                                     if (!dataBuf.isEmpty()) dataBuf.append('\n');
+                                     dataBuf.append(v);
+                                 }
+                             }
 
-                                                                     QList<QByteArray> lines = eventBlock.split('\n');
-                                                                     QString eventName;
-                                                                     QByteArray dataBuf;
-                                                                     for (QByteArray &line: lines) {
-                                                                         if (line.startsWith("event:")) {
-                                                                             QByteArray v = line.mid(static_cast<qsizetype>(strlen("event:")));
-                                                                             eventName = QString::fromUtf8(v).trimmed();
-                                                                         } else if (line.startsWith("data:")) {
-                                                                             QByteArray v = line.mid(static_cast<qsizetype>(strlen("data:")));
-                                                                             if (!dataBuf.isEmpty()) dataBuf.append('\n');
-                                                                             dataBuf.append(v);
-                                                                         }
-                                                                     }
+                             if (eventName.isEmpty())
+                                 eventName = QStringLiteral("message");
 
-                                                                     if (eventName.isEmpty())
-                                                                         eventName = QStringLiteral("message");
+                             // 尝试解析 data 为 JSON
+                             QJsonParseError parseErr;
+                             QJsonDocument doc = QJsonDocument::fromJson(
+                                 dataBuf, &parseErr);
+                             QJsonObject obj;
+                             if (parseErr.error == QJsonParseError::NoError && doc.
+                                 isObject()) {
+                                 obj = doc.object();
+                             } else {
+                                 obj.insert("_raw", QString::fromUtf8(dataBuf));
+                             }
 
-                                                                     // 尝试解析 data 为 JSON
-                                                                     QJsonParseError parseErr;
-                                                                     QJsonDocument doc = QJsonDocument::fromJson(
-                                                                         dataBuf, &parseErr);
-                                                                     QJsonObject obj;
-                                                                     if (parseErr.error == QJsonParseError::NoError && doc.
-                                                                         isObject()) {
-                                                                         obj = doc.object();
-                                                                     } else {
-                                                                         obj.insert("_raw", QString::fromUtf8(dataBuf));
-                                                                     }
+                             try {
+                                 (*onEventCopy)(eventName, obj);
+                             } catch (...) {
+                                 qWarning() << "Exception in onEvent callback";
+                             }
+                         }
+                     });
 
-                                                                     try {
-                                                                         (*onEventCopy)(eventName, obj);
-                                                                     } catch (...) {
-                                                                         qWarning() << "Exception in onEvent callback";
-                                                                     }
-                                                                 }
-                                                             });
+                // 连接完成回调
+                connPtr->second = QObject::connect(HttpService::instance(), &HttpService::requestFinished,
+                 [reqId, onCompleteCopy, connPtr](HttpService::RequestId id, const WinGuider::Core::HttpService::HttpResponse &resp) {
+                     if (id != reqId) return;
+                     try {
+                         if (onCompleteCopy && *onCompleteCopy) (*onCompleteCopy)(resp);
+                     } catch (...) {
+                         qWarning() << "Exception in onComplete callback";
+                     }
+                     QObject::disconnect(connPtr->first);
+                     QObject::disconnect(connPtr->second);
+                     // 清理解析缓冲和连接
+                     s_streamBuffers.remove(reqId);
+                     s_connections.remove(reqId);
+                 });
 
-        connPtr->second = QObject::connect(HttpService::instance(), &HttpService::requestFinished,
-                                         [reqId, onCompleteCopy, connPtr](HttpService::RequestId id, const WinGuider::Core::HttpService::HttpResponse &resp) {
-                                             if (id != reqId) return;
-                                             try {
-                                                 if (onCompleteCopy && *onCompleteCopy) (*onCompleteCopy)(resp);
-                                             } catch (...) {
-                                                 qWarning() << "Exception in onComplete callback";
-                                             }
-                                             QObject::disconnect(connPtr->first);
-                                             QObject::disconnect(connPtr->second);
-                                             // 清理解析缓冲和连接
-                                             s_streamBuffers.remove(reqId);
-                                             s_connections.remove(reqId);
-                                         });
+                // 存储连接信息
+                s_connections[reqId] = *connPtr;
+            }, Qt::QueuedConnection); // 使用QueuedConnection确保在目标对象的线程中执行
+        });
 
-        s_connections[reqId] = *connPtr;
         return reqId;
     }
 
