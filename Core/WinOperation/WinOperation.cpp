@@ -3,13 +3,12 @@
 namespace WinGuider::Core::Test {
     int WinOperationTest(int &argc, char *argv[]) {
         try {
-            
             WinOperation::BasicCmdArg basicArg = WinOperation::OpenControl();
             basicArg = WinOperation::ClickContainer(basicArg, L"系统和安全");
             basicArg = WinOperation::ClickContainer(basicArg, L"电源选项");
             basicArg = WinOperation::ClickContainer(basicArg, L"选择关闭笔记本计算机盖的功能");
             
-            WinOperation::BasicCmdArg basicArg = WinOperation::OpenSettings();
+            basicArg = WinOperation::OpenSettings();
             std::wstring uiTree = WinOperation::GetUITree(basicArg.pAutomation, basicArg.pWindow);
             WinOperation::PrintJSON(uiTree);
             // 释放资源

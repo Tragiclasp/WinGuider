@@ -24,9 +24,27 @@ namespace WinGuider {
 
         ~MainWindow() override;
 
+    signals:
+        void conversationChanged(int index);
+        void textFieldAvailableChanged(bool available);
+        void currentConversationChanged(const QString &name, const QString &id);
+
+    private slots:
+        void onNewConversation();
+        void onConversationChanged(int index);
+        void onDeleteConversation();
+
     private:
         void applyTheme();
+        void connectEvent();
+        void updateConversations();
+
+    private:
         Ui::MainWindow *ui;
+
+        QString m_conversationId;
+        const QString m_botId;
+        const QString m_userId;
     };
 } // WinGuider
 

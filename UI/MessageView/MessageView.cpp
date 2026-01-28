@@ -4,7 +4,7 @@
 
 // You may need to build the project (run Qt uic code generator) to get "ui_MessageView.h" resolved
 
-#include "ChatArea/MessageView.h"
+#include "../Header/MessageView.h"
 
 #include <QDateTime>
 
