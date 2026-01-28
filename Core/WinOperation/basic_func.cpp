@@ -242,7 +242,7 @@ IUIAutomationElement* WinGuider::Core::WinOperation::ScrollForElement(
         pScroll->Release();
         return ScrollForElement(pElements, pScrolls, numElements, numScrolls, crtScroll + 1);
     }
-
+    
     IUIAutomationRangeValuePattern* pRangeValue = (IUIAutomationRangeValuePattern*)GetControlByType(pScroll, UIA_RangeValuePatternId);
     if (!pRangeValue) {
         pScroll->Release();
@@ -280,4 +280,104 @@ IUIAutomationElement* WinGuider::Core::WinOperation::ScrollForElement(
         pRangeValue->get_CurrentValue(&crtValue);
     }
     return nullptr;
+}
+
+std::wstring WinGuider::Core::WinOperation::GetUITree(IUIAutomation* pAutomation, IUIAutomationElement* pWindow) {
+    std::wstring res;
+    DfsUITree(pAutomation, pWindow, res);
+    return res;
+}
+
+std::vector<IUIAutomationElement*> WinGuider::Core::WinOperation::GetChildElements(IUIAutomation* pAutomation, IUIAutomationElement* pElement) {
+    std::vector<IUIAutomationElement*> res;
+
+    IUIAutomationTreeWalker* pWalker = nullptr;
+    pAutomation->get_RawViewWalker(&pWalker);
+    if (!pWalker) return res;
+
+    IUIAutomationElement* pChild = nullptr;
+    pWalker->GetFirstChildElement(pElement, &pChild);
+
+    while (pChild) {
+        res.push_back(pChild);
+        IUIAutomationElement* pNextSibling = nullptr;
+        pWalker->GetNextSiblingElement(pChild, &pNextSibling);
+        pChild = pNextSibling;
+    }
+    return res;
+}
+
+std::wstring WinGuider::Core::WinOperation::ToJSONString(const wchar_t* str) {
+    std::wstring jsonStr = L"";
+    for (size_t i = 0; i < wcslen(str); ++i) {
+        wchar_t c = str[i];
+        switch (c) {
+            case L'\\': jsonStr += L"\\\\"; break;
+            case L'"':  jsonStr += L"\\\""; break;
+            case L'\b': jsonStr += L"\\b";  break;
+            case L'\f': jsonStr += L"\\f";  break;
+            case L'\n': jsonStr += L"\\n";  break;
+            case L'\r': jsonStr += L"\\r";  break;
+            case L'\t': jsonStr += L"\\t";  break;
+            default:   jsonStr += c;       break;
+        }
+    }
+    return jsonStr;
+}
+
+void WinGuider::Core::WinOperation::DfsUITree(IUIAutomation* pAutomation, IUIAutomationElement* pElement, std::wstring& json) {
+    if (!pElement) return;
+
+    // 获取元素名称
+    BSTR bstrName;
+    HRESULT hr = pElement->get_CurrentName(&bstrName);
+    std::wstring name = L"";
+    if (SUCCEEDED(hr) && bstrName) {
+        name = ToJSONString(bstrName);
+        SysFreeString(bstrName);
+    }
+
+    // 构建当前元素的 JSON 表示
+    json += L"{\"name\":\"" + ToJSONString(name.c_str()) + L"\",\"children\":[";
+
+    // 获取子元素并递归遍历
+    std::vector<IUIAutomationElement*> pChildElements = GetChildElements(pAutomation, pElement);
+    if (pChildElements.size() > 0) {
+        for (size_t i = 0; i < pChildElements.size(); ++i) {
+            IUIAutomationElement* pChild = pChildElements[i];
+            if (pChild) {
+                DfsUITree(pAutomation, pChild, json);
+                pChild->Release();
+                if (i < pChildElements.size() - 1) {
+                    json += L","; // 添加逗号分隔符
+                }
+            }
+        }
+    }
+
+    json += L"]}"; // 关闭当前元素的 JSON 对象
+}
+
+void WinGuider::Core::WinOperation::PrintJSON(const std::wstring json) {
+    int indent = 0;
+    for (size_t i = 0; i < json.length(); ++i) {
+        if (json[i] == L'{') {
+            std::cout << std::endl;
+            for (int j = 0; j < indent * 4; j++) std::cout << " ";
+            std::cout << "{" << std::endl;
+            indent++;
+            for (int j = 0; j < indent * 4; j++) std::cout << " ";
+        } else if (json[i] == L'}') {
+            indent--;
+            std::cout << std::endl;
+            for (int j = 0; j < indent * 4; j++) std::cout << " ";
+            std::cout << "}";
+        } else if (json[i] == L',') {
+            std::cout << "," << std::endl;
+            for (int j = 0; j < indent * 4; j++) std::cout << " ";
+        } else {
+            setlocale(LC_ALL, "zh-CN.UTF-8");
+            std::wcout << json[i];
+        }
+    }
 }

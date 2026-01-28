@@ -23,6 +23,11 @@ namespace WinGuider::Core::WinOperation {
         int                        numScrolls, 
         int crtScroll
     );
+    std::wstring          GetUITree(IUIAutomation* pAutomation, IUIAutomationElement* pWindow); // 获取窗口当前页面的 UI 树
+    std::vector<IUIAutomationElement*> GetChildElements(IUIAutomation* pAutomation, IUIAutomationElement* pElement); // 获取子元素列表
+    std::wstring                       ToJSONString(const wchar_t* str); // 将 wchar_t* 转换为 JSON 字符串
+    void                               DfsUITree(IUIAutomation* pAutomation, IUIAutomationElement* pElement, std::wstring& json); // 深度优先遍历 UI 树
+    void                               PrintJSON(const std::wstring json); // 打印 JSON 字符串
 }
 
 #endif // BASIC_FUNC_H

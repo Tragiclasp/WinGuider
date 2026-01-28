@@ -3,16 +3,19 @@
 namespace WinGuider::Core::Test {
     int WinOperationTest(int &argc, char *argv[]) {
         try {
+            
+            WinOperation::BasicCmdArg basicArg = WinOperation::OpenControl();
+            basicArg = WinOperation::ClickContainer(basicArg, L"系统和安全");
+            basicArg = WinOperation::ClickContainer(basicArg, L"电源选项");
+            basicArg = WinOperation::ClickContainer(basicArg, L"选择关闭笔记本计算机盖的功能");
+            
             WinOperation::BasicCmdArg basicArg = WinOperation::OpenSettings();
-            basicArg = WinOperation::ClickContainer(basicArg, L"个性化");
-            basicArg = WinOperation::ClickContainer(basicArg, L"颜色");
-            basicArg = WinOperation::SetContainer(basicArg, L"选择模式");
-            basicArg = WinOperation::SetExpColState(basicArg, L"exp");
-            basicArg = WinOperation::ClickContainer(basicArg, L"浅色");
+            std::wstring uiTree = WinOperation::GetUITree(basicArg.pAutomation, basicArg.pWindow);
+            WinOperation::PrintJSON(uiTree);
             // 释放资源
-            basicArg.pAutomation->Release();
-            basicArg.pWindow->Release();
-            basicArg.pContainer->Release();
+            if (basicArg.pAutomation) basicArg.pAutomation->Release();
+            if (basicArg.pWindow) basicArg.pWindow->Release();
+            if (basicArg.pContainer) basicArg.pContainer->Release();
         } catch (WinOperationException &e) {
             std::cerr << "WinOperationException caught: " << e.what() << " (type " << e.type << ")" << std::endl;
             return e.type;
@@ -81,6 +84,7 @@ WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::Execut
         if (func == L"clickcontainer" && command.size() >= 2) return ClickContainer(basicArg, command[1].c_str());
         if (func == L"settogglestate" && command.size() >= 2) return SetToggleState(basicArg, command[1].c_str());
         if (func == L"setexpcolstate" && command.size() >= 2) return SetExpColState(basicArg, command[1].c_str());
+        if (func == L"opencontrol") return OpenControl();
     } catch (WinOperationException &e) {
         throw; // 重新抛出异常
     }
@@ -201,4 +205,62 @@ RECT WinGuider::Core::WinOperation::GetContainerRect(BasicCmdArg basicArg) {
     HRESULT hr = basicArg.pContainer->get_CurrentBoundingRectangle(&rect);
     if (FAILED(hr)) throw WinOperationException(L"GetContainerRect: Failed to get bounding rectangle.", FAILED_TO_GET_RECT);
     return rect;
+}
+
+WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::SetRangeValue(BasicCmdArg basicArg, const wchar_t* value) {
+    try {
+        IUIAutomationRangeValuePattern* pRangeValue = (IUIAutomationRangeValuePattern*)FindControlByType(basicArg.pAutomation, basicArg.pContainer, UIA_RangeValuePatternId);
+        if (!pRangeValue) throw WinOperationException(L"SetRangeValue: RangeValuePattern control not found.", RANGEVALUE_NOT_FOUND);
+
+        double val = wcstod(value, nullptr);
+        HRESULT hr = pRangeValue->SetValue(val);
+        if (FAILED(hr)) {
+            pRangeValue->Release();
+            throw WinOperationException(L"SetRangeValue: Failed to set range value.", FAILED_TO_SET_RANGEVALUE);
+        }
+        pRangeValue->Release();
+    } catch (WinOperationException &e) {
+        throw; // 重新抛出异常
+    }
+    return basicArg;
+}
+
+WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::OpenControl() {
+    IUIAutomation* pAutomation = nullptr;
+    try {
+        pAutomation = GetAutomationPtr();
+    } catch (WinOperationException &e) {
+        throw; // 重新抛出异常
+    }
+
+    // 打开控制面板
+    ShellExecuteA(NULL, "open", "control", NULL, NULL, SW_SHOWNORMAL);
+
+    // 等待“控制面板”窗口出现（循环查找，最多10秒）
+    IUIAutomationElement* pControlPanelWindow = nullptr;
+    bool found = false;
+    for (int i = 0; i < 20; ++i) {  // 每0.5秒查一次
+        try {
+            pControlPanelWindow = SearchForWindowByName(L"控制面板", pAutomation);
+        } catch (WinOperationException &e) {
+            pAutomation->Release();
+            CoUninitialize();
+            throw; // 重新抛出异常
+        }
+
+        if (pControlPanelWindow) {
+            found = true;
+            break;
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    }
+
+    if (!found) {
+        pAutomation->Release();
+        CoUninitialize();
+        throw WinOperationException(L"Control Panel window not found. Please check the language or manually open the control panel window to confirm the title.", 
+            CONTROL_WINDOW_NOT_FOUND);
+    }
+    return (BasicCmdArg){pAutomation, pControlPanelWindow, nullptr};
 }

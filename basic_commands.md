@@ -19,3 +19,11 @@ settogglestate on/off // 开/关
 ```
 setexpcolstate exp/col // 展开/收起
 ```
+## 设置范围取值控件的取值
+```
+setrangevalue <Value>
+```
+## 打开控制面板
+```
+opencontrol
+```
