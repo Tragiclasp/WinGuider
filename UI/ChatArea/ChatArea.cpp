@@ -9,7 +9,7 @@
 #include "ui_ChatArea.h"
 
 namespace WinGuider {
-    ChatArea::ChatArea(QWidget *parent) : QWidget(parent), ui(new Ui::ChatArea), m_botId("7594006942637490227"), m_userId("WinGuiderUser"), isConversationAvailable(false) {
+    ChatArea::ChatArea(QWidget *parent) : QWidget(parent), ui(new Ui::ChatArea), m_botId("7599715890418352143"), m_userId("WinGuiderUser"), isConversationAvailable(false) {
         ui->setupUi(this);
         connectEvent();
         updateConversations();
@@ -160,7 +160,7 @@ namespace WinGuider {
             m_conversationId,
             m_botId,
             m_userId,
-            message,
+            QString("知识问答：") + message,
             meta_data,
             true,          // 开启流式
             [weakThis](const QString &event, const QJsonObject &data) {

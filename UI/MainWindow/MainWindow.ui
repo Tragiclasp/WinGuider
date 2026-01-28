@@ -14,7 +14,7 @@
    <string>WinGuider</string>
   </property>
   <widget class="QWidget" name="centralwidget">
-   <layout class="QHBoxLayout" name="horizontalLayout" stretch="1,8">
+   <layout class="QHBoxLayout" name="horizontalLayout">
     <item>
      <layout class="QVBoxLayout" name="SelectButtonLayout" stretch="1,1,1,0">
       <property name="spacing">
@@ -60,7 +60,13 @@
      </layout>
     </item>
     <item>
-     <widget class="WinGuider::ChatArea" name="chatAreaWidget" native="true"/>
+     <widget class="QStackedWidget" name="stackedWidget">
+      <property name="currentIndex">
+       <number>0</number>
+      </property>
+      <widget class="WinGuider::ChatArea" name="chatArea"/>
+      <widget class="WinGuider::OperationArea" name="operationArea"/>
+     </widget>
     </item>
    </layout>
   </widget>
@@ -70,6 +76,12 @@
    <class>WinGuider::ChatArea</class>
    <extends>QWidget</extends>
    <header>ChatArea.h</header>
+  </customwidget>
+  <customwidget>
+   <class>WinGuider::OperationArea</class>
+   <extends>QWidget</extends>
+   <header>OperationArea.h</header>
+   <container>1</container>
   </customwidget>
  </customwidgets>
  <resources/>
