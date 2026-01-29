@@ -37,46 +37,108 @@ namespace WinGuider {
             "QMainWindow { "
             "  background-color: %1; "
             "} "
-            "QTabWidget::pane { "
-            "  border: 0; "
+            "QMenuBar { "
+            "  background-color: %2; "
+            "  color: %3; "
+            "  border-bottom: %4px solid %5; "
+            "} "
+            "QMenuBar::item { "
             "  background: transparent; "
+            "  padding: %6px %7px; "
             "} "
-            "QTabBar::tab { "
-            "  background: %2; "
-            "  border: %3px solid %4; "
-            "  color: %17; "
-            "  padding: %5px %6px; "
-            "  border-top-left-radius: %7px; "
-            "  border-top-right-radius: %8px; "
-            "  margin-right: %9px; "
+            "QMenuBar::item:selected { "
+            "  background: %8; "
             "} "
-            "QTabBar::tab:selected { "
-            "  background: %10; "
-            "  border-color: %11; "
-            "  color: %17; "
+            "QMenuBar::item:pressed { "
+            "  background: %9; "
+            "} "
+            "QStatusBar { "
+            "  background-color: %2; "
+            "  color: %3; "
+            "  border-top: %4px solid %5; "
+            "} "
+            "QPushButton { "
+            "  background-color: %10; "
+            "  border: %4px solid %11; "
+            "  border-radius: %12px; "
+            "  padding: %13px %14px; "
+            "  color: %3; "
+            "  font-size: %15px; "
+            "  font-weight: normal; "
+            "} "
+            "QPushButton:hover { "
+            "  background-color: %16; "
+            "} "
+            "QPushButton:pressed { "
+            "  background-color: %17; "
+            "} "
+            "QToolButton { "
+            "  background-color: %10; "
+            "  border: %4px solid %11; "
+            "  border-radius: %12px; "
+            "  padding: %13px; "
+            "  color: %3; "
+            "  font-size: %15px; "
+            "} "
+            "QToolButton:hover { "
+            "  background-color: %16; "
+            "} "
+            "QToolButton:pressed { "
+            "  background-color: %17; "
+            "} "
+            "QComboBox { "
+            "  background-color: %18; "
+            "  border: %4px solid %11; "
+            "  border-radius: %12px; "
+            "  padding: %13px %14px; "
+            "  color: %3; "
+            "  font-size: %15px; "
+            "} "
+            "QComboBox:hover { "
+            "  background-color: %16; "
+            "} "
+            "QComboBox::drop-down { "
+            "  border: none; "
+            "} "
+            "QComboBox::down-arrow { "
+            "  image: none; "
             "} "
             "QFrame { "
-            "  background: %12; "
-            "  border-radius: %13px; "
-            "  border: %14px solid %15; "
-            "  padding: %16px; "
+            "  background: %18; "
+            "  border-radius: %19px; "
+            "  border: %4px solid %11; "
+            "  padding: %20px; "
             "}"
-        ).arg(c.background.name(), c.surface.name())          // QMainWindow & QTabBar tab background
-         .arg(m.borderWidth)             // border width
-         .arg(c.border.name())           // border color
-         .arg(m.paddingSmall)            // tab padding top/bottom
-         .arg(m.paddingMedium)           // tab padding left/right
-         .arg(m.borderRadius)            // border-radius top-left
-         .arg(m.borderRadius)            // border-radius top-right
-         .arg(m.marginSmall)             // tab margin-right
-         .arg(c.surfaceLight.name(), c.primary.name(), c.surface.name())          // QFrame background & selected tab
-         .arg(m.borderRadiusLarge)       // QFrame border-radius
-         .arg(m.borderWidth)             // QFrame border width
-         .arg(c.border.name())           // QFrame border color
-         .arg(m.paddingMedium)           // QFrame padding
-         .arg(c.textPrimary.name());     // Tab text color
+        ).arg(c.background.name())          // QMainWindow background
+         .arg(c.surface.name())             // Menu bar & status bar background
+         .arg(c.textPrimary.name())         // Text color
+         .arg(m.borderWidth)                // Border width
+         .arg(c.border.name())              // Border color
+         .arg(m.paddingSmall).arg(m.paddingMedium)  // Menu item padding
+         .arg(c.surfaceDark.name())         // Menu item selected
+         .arg(c.background.name())          // Menu item pressed
+         .arg(c.surfaceLight.name())        // Button background
+         .arg(c.border.name())              // Button border
+         .arg(m.borderRadius)               // Border radius
+         .arg(m.paddingSmall).arg(m.paddingMedium)  // Button padding
+         .arg(m.fontSize)                   // Font size
+         .arg(c.surfaceDark.name())         // Button hover
+         .arg(c.background.name())          // Button pressed
+         .arg(c.surface.name())             // Combo box background
+         .arg(m.borderRadiusLarge)          // Large border radius
+         .arg(m.paddingMedium);             // Frame padding
         
         setStyleSheet(mainWindowStyle);
+        
+        // 应用特定组件的样式
+        ui->newConversationButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Primary"));
+        ui->deleteConversationButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Secondary"));
+        ui->conversationSelect->setStyleSheet(themeManager.generateStyleSheet("QComboBox"));
+        
+        // 为左侧按钮设置主题样式
+        ui->ChatButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Primary"));
+        ui->OperButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Primary"));
+        ui->PetButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Secondary"));
     }
 
     void MainWindow::connectEvent() {

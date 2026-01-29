@@ -16,6 +16,7 @@
 #include "ui_OperationArea.h"
 #include "HttpService/AIService.h"
 #include "WinOperation.h"
+#include "../../Theme/Header/ThemeManager.h"
 
 namespace WinGuider {
     OperationArea::OperationArea(QWidget *parent) : QWidget(parent), ui(new Ui::OperationArea)
@@ -23,6 +24,7 @@ namespace WinGuider {
         ui->setupUi(this);
         basicArg = {nullptr, nullptr, nullptr};
         connectEvent();
+        applyTheme();
     }
 
     OperationArea::~OperationArea() {
@@ -39,6 +41,33 @@ namespace WinGuider {
         connect(ui->sendButton, &QPushButton::clicked, this, &OperationArea::onSendMessage);
     }
 
+    void OperationArea::applyTheme() {
+        const auto &themeManager = ThemeManager::instance();
+        const auto &theme = themeManager.getCurrentTheme();
+        const auto &c = theme.colors;
+        const auto &m = theme.metrics;
+
+        // 应用主题到发送按钮
+        ui->sendButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Primary"));
+
+        // 应用主题到文本输入框
+        ui->textField->setStyleSheet(themeManager.generateStyleSheet("QTextEdit"));
+
+        // 应用主题到消息显示区域的样式
+        ui->messageDisplay->setStyleSheet(QString(
+            "QWidget { "
+            "  background-color: %1; "
+            "  border: %2px solid %3; "
+            "  border-radius: %4px; "
+            "  padding: %5px; "
+            "}"
+        ).arg(c.surface.name())
+         .arg(m.borderWidth)
+         .arg(c.border.name())
+         .arg(m.borderRadius)
+         .arg(m.paddingMedium));
+    }
+
     void OperationArea::setTextFieldEnabled(const bool enabled) {
         isConversationAvailable = enabled;
         ui->textField->setEnabled(enabled);
@@ -51,19 +80,21 @@ namespace WinGuider {
 
     void OperationArea::startExecute(const QJsonObject &commandObject) {
         const auto commands = commandObject.value("commands").toArray();
-        std::vector<std::wstring> commandArray;
         for (const auto &c : commands) {
             if (c.isString()) {
                 const QString command = c.toString();
                 qDebug() << "Prepare command: " << command;
-                commandArray.push_back(std::wstring(command.toStdWString()));
+                std::vector<std::wstring> commandArray;
+                for (const auto &commandArg : command.split(" ")) {
+                    commandArray.push_back(std::wstring(commandArg.toStdWString()));
+                }
+                try {
+                    basicArg = Core::WinOperation::ExecuteCommand(basicArg, commandArray);
+                }
+                catch (const WinOperationException &e) {
+                    QMessageBox::critical(this, tr("Error"), tr("Error when executing \"%1\": ").arg(command) + QString(e.detail));
+                }
             }
-        }
-        try {
-            basicArg = Core::WinOperation::ExecuteCommand(basicArg, commandArray);
-        }
-        catch (const WinOperationException &e) {
-            QMessageBox::critical(this, tr("Error"), tr("Failed to execute commands: ") + QString(e.detail));
         }
     }
 

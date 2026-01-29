@@ -43,6 +43,7 @@ namespace WinGuider {
 
     private:
         void connectEvent();
+        void applyTheme();
         void startExecute(const QJsonObject &commandObject);
         QString appendWaitingUserMessage(const QString &content);
         QString takeWaitingUserMessage(const QString &uuid);

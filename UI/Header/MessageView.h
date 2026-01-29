@@ -44,6 +44,7 @@ namespace WinGuider {
         void showFailedInfo(const QString &text);
         void showSuccessInfo(const QString &text);
         void endDisplayStreamingText();
+        void applyTheme();
     };
 } // WinGuider
 

@@ -1,4 +1,3 @@
-
 #include "../Header/ChatArea.h"
 
 #include <QInputDialog>
@@ -7,11 +6,13 @@
 #include <QPointer>
 
 #include "ui_ChatArea.h"
+#include "../../Theme/Header/ThemeManager.h"
 
 namespace WinGuider {
     ChatArea::ChatArea(QWidget *parent) : QWidget(parent), ui(new Ui::ChatArea), isConversationAvailable(false), m_botId("7599715890418352143"), m_userId("WinGuiderUser") {
         ui->setupUi(this);
         connectEvent();
+        applyTheme();
     }
 
     ChatArea::~ChatArea() {
@@ -25,6 +26,33 @@ namespace WinGuider {
         connect(this, &ChatArea::chatEventReceived, this, &ChatArea::onChatEventReceived);
 
         connect(ui->sendButton, &QPushButton::clicked, this, &ChatArea::onSendMessage);
+    }
+
+    void ChatArea::applyTheme() {
+        const auto &themeManager = ThemeManager::instance();
+        const auto &theme = themeManager.getCurrentTheme();
+        const auto &c = theme.colors;
+        const auto &m = theme.metrics;
+
+        // 应用主题到发送按钮
+        ui->sendButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Primary"));
+
+        // 应用主题到文本输入框
+        ui->textField->setStyleSheet(themeManager.generateStyleSheet("QTextEdit"));
+
+        // 应用主题到消息显示区域的标题
+        ui->messageDisplay->setStyleSheet(QString(
+            "QWidget { "
+            "  background-color: %1; "
+            "  border: %2px solid %3; "
+            "  border-radius: %4px; "
+            "  padding: %5px; "
+            "}"
+        ).arg(c.surface.name())
+         .arg(m.borderWidth)
+         .arg(c.border.name())
+         .arg(m.borderRadius)
+         .arg(m.paddingMedium));
     }
 
     void ChatArea::setTextFieldEnabled(const bool enabled) {

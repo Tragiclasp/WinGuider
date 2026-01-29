@@ -1,4 +1,3 @@
-
 #ifndef WINGUIDER_CHATAREA_H
 #define WINGUIDER_CHATAREA_H
 
@@ -39,6 +38,7 @@ namespace WinGuider {
 
     private:
         void connectEvent();
+        void applyTheme();
         QString appendWaitingUserMessage(const QString &content);
         QString takeWaitingUserMessage(const QString &uuid);
 
