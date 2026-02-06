@@ -1,4 +1,3 @@
-
 #include "../Header/ChatArea.h"
 
 #include <QInputDialog>
@@ -7,12 +6,13 @@
 #include <QPointer>
 
 #include "ui_ChatArea.h"
+#include "../../Theme/Header/ThemeManager.h"
 
 namespace WinGuider {
-    ChatArea::ChatArea(QWidget *parent) : QWidget(parent), ui(new Ui::ChatArea), m_botId("7594006942637490227"), m_userId("WinGuiderUser"), isConversationAvailable(false) {
+    ChatArea::ChatArea(QWidget *parent) : QWidget(parent), ui(new Ui::ChatArea), isConversationAvailable(false), m_botId("7599715890418352143"), m_userId("WinGuiderUser") {
         ui->setupUi(this);
         connectEvent();
-        updateConversations();
+        applyTheme();
     }
 
     ChatArea::~ChatArea() {
@@ -21,12 +21,6 @@ namespace WinGuider {
 
     // private methods
     void ChatArea::connectEvent() {
-        connect(this, &ChatArea::conversationChanged, this, &ChatArea::onConversationChanged);
-
-        connect(ui->newConversationButton, &QPushButton::clicked, this, &ChatArea::onNewConversation);
-        connect(ui->deleteConversationButton, &QPushButton::clicked, this, &ChatArea::onDeleteConversation);
-        connect(ui->conversationSelect, &QComboBox::currentIndexChanged, this, &ChatArea::onConversationChanged);
-
         connect(this, &ChatArea::chatChunkReceived, this, &ChatArea::onChatChunkReceived);
         connect(this, &ChatArea::chatComplete, this, &ChatArea::onChatComplete);
         connect(this, &ChatArea::chatEventReceived, this, &ChatArea::onChatEventReceived);
@@ -34,99 +28,44 @@ namespace WinGuider {
         connect(ui->sendButton, &QPushButton::clicked, this, &ChatArea::onSendMessage);
     }
 
-    void ChatArea::updateConversations() {
-        const auto &manager = WinGuider::Core::ConversationManager::ConversationManager::instance();
-        const auto conversations = manager.getConversations();
+    void ChatArea::applyTheme() {
+        const auto &themeManager = ThemeManager::instance();
+        const auto &theme = themeManager.getCurrentTheme();
+        const auto &c = theme.colors;
+        const auto &m = theme.metrics;
 
-        ui->conversationSelect->clear();
+        // 应用主题到发送按钮
+        ui->sendButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Primary"));
 
-        if (conversations.isEmpty()) {
-            setTextFieldEnabled(false);
-            ui->conversationSelect->addItem(tr("No Conversation"), "");
-            ui->conversationSelect->setCurrentIndex(0);
-        } else {
-            setTextFieldEnabled(true);
-            for (const auto &[id, name] : conversations) {
-                ui->conversationSelect->addItem(name, id);
-            }
-        }
+        // 应用主题到文本输入框
+        ui->textField->setStyleSheet(themeManager.generateStyleSheet("QTextEdit"));
+
+        // 应用主题到消息显示区域的标题
+        ui->messageDisplay->setStyleSheet(QString(
+            "QWidget { "
+            "  background-color: %1; "
+            "  border: %2px solid %3; "
+            "  border-radius: %4px; "
+            "  padding: %5px; "
+            "}"
+        ).arg(c.surface.name())
+         .arg(m.borderWidth)
+         .arg(c.border.name())
+         .arg(m.borderRadius)
+         .arg(m.paddingMedium));
     }
 
     void ChatArea::setTextFieldEnabled(const bool enabled) {
         isConversationAvailable = enabled;
         ui->textField->setEnabled(enabled);
-        ui->clearButton->setEnabled(enabled);
         ui->sendButton->setEnabled(enabled);
+    }
+    void ChatArea::setConversation(const QString &name, const QString &id) {
+        ui->messageDisplay->changeCurrentConversation(name);
+        m_conversationId = id;
     }
 
     // slots
-    void ChatArea::onNewConversation() {
-        bool ok;
-        const QString name = QInputDialog::getText(this, tr("New Conversation"), tr("Enter conversation name:"), QLineEdit::Normal, "", &ok);
-        if (!ok || name.isEmpty()) return;
-
-        auto &manager = WinGuider::Core::ConversationManager::ConversationManager::instance();
-        const auto [c_id, c_name] = manager.createConversation(m_botId, name);
-
-        // 重新加载会话列表并选中新创建的会话
-        updateConversations();
-        if (const int index = ui->conversationSelect->findData(c_id); index >= 0) {
-            ui->conversationSelect->blockSignals(true);
-            ui->conversationSelect->setCurrentIndex(index);
-            ui->conversationSelect->blockSignals(false);
-        }
-    }
-    void ChatArea::onConversationChanged(const int index) {
-        // 避免无数据的索引触发处理
-        if (index < 0) {
-            m_conversationId.clear();
-            setTextFieldEnabled(false);
-            ui->messageDisplay->clearCurrentConversation();
-            return;
-        }
-
-        const QString convId = ui->conversationSelect->itemData(index).toString();
-        if (convId.isEmpty()) {
-            m_conversationId.clear();
-            setTextFieldEnabled(false);
-            return;
-        }
-
-        const auto &manager = WinGuider::Core::ConversationManager::ConversationManager::instance();
-
-        if (const auto [id, name] = manager.getConversationById(convId); !id.isEmpty() && isConversationAvailable) {
-            m_conversationId = id;
-            setTextFieldEnabled(true);
-            ui->textField->clear();
-            qDebug() << "Selected conversation:" << name << "(" << id << ")";
-            ui->messageDisplay->changeCurrentConversation(name);
-        }
-    }
-    void ChatArea::onDeleteConversation() {
-        const int currentIndex = ui->conversationSelect->currentIndex();
-        if (currentIndex < 0) {
-            QMessageBox::information(this, tr("Delete Conversation"), tr("No conversation selected to delete."));
-            return;
-        }
-
-        const QString convId = ui->conversationSelect->itemData(currentIndex).toString();
-        const QString convName = ui->conversationSelect->itemText(currentIndex);
-
-        const int ret = QMessageBox::question(
-            this,
-            tr("Delete Conversation"),
-            QString(tr("Are you sure you want to delete the conversation") + " '%1'?").arg(convName),
-            QMessageBox::Yes | QMessageBox::No
-        );
-
-        if (ret == QMessageBox::Yes) {
-            auto &manager = WinGuider::Core::ConversationManager::ConversationManager::instance();
-            manager.deleteConversation(convId);
-
-            // 重新加载会话
-            updateConversations();
-        }
-    }
 
     void ChatArea::onSendMessage() {
         // 获取输入框的内容，去除首尾空白
@@ -160,7 +99,7 @@ namespace WinGuider {
             m_conversationId,
             m_botId,
             m_userId,
-            message,
+            QString("知识问答：") + message,
             meta_data,
             true,          // 开启流式
             [weakThis](const QString &event, const QJsonObject &data) {
