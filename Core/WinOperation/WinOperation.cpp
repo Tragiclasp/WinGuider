@@ -85,6 +85,7 @@ WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::Execut
         if (func == L"settogglestate" && command.size() >= 2) return SetToggleState(basicArg, command[1].c_str());
         if (func == L"setexpcolstate" && command.size() >= 2) return SetExpColState(basicArg, command[1].c_str());
         if (func == L"opencontrol") return OpenControl();
+        if (func == L"setrangevalue" && command.size() >= 2) return SetRangeValue(basicArg, command[1].c_str());
     } catch (WinOperationException &e) {
         throw; // 重新抛出异常
     }

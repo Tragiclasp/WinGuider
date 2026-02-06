@@ -2,7 +2,7 @@
 
 IUIAutomation* WinGuider::Core::WinOperation::GetAutomationPtr() {
     IUIAutomation* pAutomation = nullptr;
-    HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     if (FAILED(hr)) {
         std::wstring exception_detail = L"CoInitialize 失败: ";
         exception_detail.append(std::to_wstring(hr));
