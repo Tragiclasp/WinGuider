@@ -11,7 +11,7 @@ IUIAutomation* WinGuider::Core::WinOperation::GetAutomationPtr() {
 
     // 使用 CUIAutomation8（Windows 11 推荐）
     hr = CoCreateInstance(__uuidof(CUIAutomation8), NULL, CLSCTX_INPROC_SERVER,
-        __uuidof(IUIAutomation), (void**)&pAutomation);
+						  __uuidof(IUIAutomation), (void**)&pAutomation);
     if (FAILED(hr) || !pAutomation) {
         CoUninitialize();
         std::wstring exception_detail = L"CoCreateInstance 失败: ";
@@ -24,7 +24,7 @@ IUIAutomation* WinGuider::Core::WinOperation::GetAutomationPtr() {
 IUIAutomationElement* WinGuider::Core::WinOperation::SearchForWindowByName(
     const wchar_t* windowName, 
     IUIAutomation* pAutomation
-) {
+	) {
     IUIAutomationElement* pFoundWindow = nullptr;
     VARIANT varName;
     VariantInit(&varName);
@@ -33,7 +33,8 @@ IUIAutomationElement* WinGuider::Core::WinOperation::SearchForWindowByName(
 
     IUIAutomationCondition* pCondition = nullptr;
     if (pAutomation == NULL) {
-        throw WinOperationException(L"SearchForWindowByName: IUIAutomation pointer is null.", PAUTOMATION_NULL);
+        throw WinOperationException(L"SearchForWindowByName: IUIAutomation pointer is null.",
+									PAUTOMATION_NULL);
     }
     pAutomation->CreatePropertyCondition(UIA_NamePropertyId, varName, &pCondition);
 
@@ -53,7 +54,7 @@ IUIAutomationElement* WinGuider::Core::WinOperation::FindElementByName(
     IUIAutomation* pAutomation, 
     IUIAutomationElement* pContainer, 
     const wchar_t* name
-) {
+	) {
     IUIAutomationElementArray* pFoundElements = nullptr;
     VARIANT varName;
     VariantInit(&varName);
@@ -76,7 +77,8 @@ IUIAutomationElement* WinGuider::Core::WinOperation::FindElementByName(
     if (pCondition) pCondition->Release();
     // 查找所有滚动条
     IUIAutomationElementArray* pScrolls = nullptr;
-    pAutomation->CreatePropertyCondition(UIA_ControlTypePropertyId, _variant_t(UIA_ScrollBarControlTypeId), &pCondition);
+    pAutomation->CreatePropertyCondition(UIA_ControlTypePropertyId,
+										 _variant_t(UIA_ScrollBarControlTypeId), &pCondition);
     pContainer->FindAll(TreeScope_Descendants, pCondition, &pScrolls);
     if (pCondition) pCondition->Release();
 
@@ -90,14 +92,17 @@ void* WinGuider::Core::WinOperation::FindControlByType(
     IUIAutomation* pAutomation, 
     IUIAutomationElement* pContainer, 
     int controlType
-) {
-    if (!pAutomation) throw WinOperationException(L"FindControlByType: pAutomation is null.", PAUTOMATION_NULL);
-    if (!pContainer) throw WinOperationException(L"FindControlByType: pContainer is null.", PCONTAINER_NULL);
+	) {
+    if (!pAutomation) throw WinOperationException(L"FindControlByType: pAutomation is null.",
+												  PAUTOMATION_NULL);
+    if (!pContainer) throw WinOperationException(L"FindControlByType: pContainer is null.",
+												 PCONTAINER_NULL);
 
     IUIAutomationTreeWalker* pWalker = nullptr;
     HRESULT hr = pAutomation->get_RawViewWalker(&pWalker);
     if (FAILED(hr) || !pWalker) {
-        throw WinOperationException(L"FindControlByType: Failed to get RawViewWalker.", FAILED_TO_GET_RAWVIEWWALKER);
+        throw WinOperationException(L"FindControlByType: Failed to get RawViewWalker.",
+									FAILED_TO_GET_RAWVIEWWALKER);
     }
     
     IUIAutomationElement* pParent = nullptr;
@@ -138,67 +143,75 @@ void* WinGuider::Core::WinOperation::FindControlByType(
 void* WinGuider::Core::WinOperation::GetControlByType(
     IUIAutomationElement* pElement, 
     int controlType
-) {
+	) {
     if (!pElement) return nullptr;
     void* res = nullptr;
     switch (controlType) {
-        case UIA_TogglePatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationTogglePattern), &res);
-            break;
-        case UIA_ValuePatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationValuePattern), &res);
-            break;
-        case UIA_SelectionPatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationSelectionPattern), &res);
-            break;
-        case UIA_RangeValuePatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationRangeValuePattern), &res);
-            break;
-        case UIA_ExpandCollapsePatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationExpandCollapsePattern), &res);
-            break;
-        case UIA_SelectionItemPatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationSelectionItemPattern), &res);
-            break;
-        case UIA_WindowPatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationWindowPattern), &res);
-            break;
-        case UIA_InvokePatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationInvokePattern), &res);
-            break;
-        case UIA_ScrollPatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationScrollPattern), &res);
-            break;
-        case UIA_DockPatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationDockPattern), &res);
-            break;
-        case UIA_GridPatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationGridPattern), &res);
-            break;
-        case UIA_TablePatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationTablePattern), &res);
-            break;
-        case UIA_TextPatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationTextPattern), &res);
-            break;
-        case UIA_TransformPatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationTransformPattern), &res);
-            break;
-        case UIA_LegacyIAccessiblePatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationLegacyIAccessiblePattern), &res);
-            break;
-        case UIA_ScrollItemPatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationScrollItemPattern), &res);
-            break;
-        case UIA_ItemContainerPatternId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationItemContainerPattern), &res);
-            break;
-        case UIA_ButtonControlTypeId:
-            pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationInvokePattern), &res);
-            break;
+	case UIA_TogglePatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationTogglePattern), &res);
+		break;
+	case UIA_ValuePatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationValuePattern), &res);
+		break;
+	case UIA_SelectionPatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationSelectionPattern),
+									  &res);
+		break;
+	case UIA_RangeValuePatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationRangeValuePattern),
+									  &res);
+		break;
+	case UIA_ExpandCollapsePatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationExpandCollapsePattern),
+									  &res);
+		break;
+	case UIA_SelectionItemPatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationSelectionItemPattern),
+									  &res);
+		break;
+	case UIA_WindowPatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationWindowPattern), &res);
+		break;
+	case UIA_InvokePatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationInvokePattern), &res);
+		break;
+	case UIA_ScrollPatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationScrollPattern), &res);
+		break;
+	case UIA_DockPatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationDockPattern), &res);
+		break;
+	case UIA_GridPatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationGridPattern), &res);
+		break;
+	case UIA_TablePatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationTablePattern), &res);
+		break;
+	case UIA_TextPatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationTextPattern), &res);
+		break;
+	case UIA_TransformPatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationTransformPattern),
+									  &res);
+		break;
+	case UIA_LegacyIAccessiblePatternId:
+		pElement->GetCurrentPatternAs(controlType,
+									  __uuidof(IUIAutomationLegacyIAccessiblePattern), &res);
+		break;
+	case UIA_ScrollItemPatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationScrollItemPattern),
+									  &res);
+		break;
+	case UIA_ItemContainerPatternId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationItemContainerPattern),
+									  &res);
+		break;
+	case UIA_ButtonControlTypeId:
+		pElement->GetCurrentPatternAs(controlType, __uuidof(IUIAutomationInvokePattern), &res);
+		break;
         // 可根据需要添加更多控件类型
-        default:
-            break;
+	default:
+		break;
     }
     return res;
 }
@@ -209,7 +222,7 @@ IUIAutomationElement* WinGuider::Core::WinOperation::ScrollForElement(
     int                        numElements, 
     int                        numScrolls, 
     int                        crtScroll
-) {
+	) {
     if (crtScroll >= numScrolls) {
         for (int i = 0; i < numElements; i++) {
             IUIAutomationElement* pElement = nullptr;
@@ -234,7 +247,8 @@ IUIAutomationElement* WinGuider::Core::WinOperation::ScrollForElement(
 
     IUIAutomationElement* pScroll = nullptr;
     pScrolls->GetElement(crtScroll, &pScroll);
-    if (!pScroll) return ScrollForElement(pElements, pScrolls, numElements, numScrolls, crtScroll + 1);
+    if (!pScroll) return ScrollForElement(pElements, pScrolls, numElements, numScrolls,
+										  crtScroll + 1);
 
     RECT rect;
     HRESULT hr = pScroll->get_CurrentBoundingRectangle(&rect);
@@ -243,7 +257,8 @@ IUIAutomationElement* WinGuider::Core::WinOperation::ScrollForElement(
         return ScrollForElement(pElements, pScrolls, numElements, numScrolls, crtScroll + 1);
     }
     
-    IUIAutomationRangeValuePattern* pRangeValue = (IUIAutomationRangeValuePattern*)GetControlByType(pScroll, UIA_RangeValuePatternId);
+    IUIAutomationRangeValuePattern* pRangeValue =
+		(IUIAutomationRangeValuePattern*)GetControlByType(pScroll, UIA_RangeValuePatternId);
     if (!pRangeValue) {
         pScroll->Release();
         return ScrollForElement(pElements, pScrolls, numElements, numScrolls, crtScroll + 1);
@@ -265,7 +280,8 @@ IUIAutomationElement* WinGuider::Core::WinOperation::ScrollForElement(
         pRangeValue->get_CurrentValue(&crtValue);
     }
     while (crtValue <= maxValue) {
-        IUIAutomationElement* pFoundElement = ScrollForElement(pElements, pScrolls, numElements, numScrolls, crtScroll + 1);
+        IUIAutomationElement* pFoundElement = ScrollForElement(pElements, pScrolls, numElements,
+															   numScrolls, crtScroll + 1);
         if (pFoundElement) {
             pScroll->Release();
             return pFoundElement;
@@ -282,13 +298,15 @@ IUIAutomationElement* WinGuider::Core::WinOperation::ScrollForElement(
     return nullptr;
 }
 
-std::wstring WinGuider::Core::WinOperation::GetUITree(IUIAutomation* pAutomation, IUIAutomationElement* pWindow) {
+std::wstring WinGuider::Core::WinOperation::GetUITreeJSON(IUIAutomation* pAutomation,
+													  IUIAutomationElement* pWindow) {
     std::wstring res;
-    DfsUITree(pAutomation, pWindow, res);
+    DfsUITreeJSON(pAutomation, pWindow, res);
     return res;
 }
 
-std::vector<IUIAutomationElement*> WinGuider::Core::WinOperation::GetChildElements(IUIAutomation* pAutomation, IUIAutomationElement* pElement) {
+std::vector<IUIAutomationElement*> WinGuider::Core::WinOperation::GetChildElements(
+	IUIAutomation* pAutomation, IUIAutomationElement* pElement) {
     std::vector<IUIAutomationElement*> res;
 
     IUIAutomationTreeWalker* pWalker = nullptr;
@@ -312,20 +330,21 @@ std::wstring WinGuider::Core::WinOperation::ToJSONString(const wchar_t* str) {
     for (size_t i = 0; i < wcslen(str); ++i) {
         wchar_t c = str[i];
         switch (c) {
-            case L'\\': jsonStr += L"\\\\"; break;
-            case L'"':  jsonStr += L"\\\""; break;
-            case L'\b': jsonStr += L"\\b";  break;
-            case L'\f': jsonStr += L"\\f";  break;
-            case L'\n': jsonStr += L"\\n";  break;
-            case L'\r': jsonStr += L"\\r";  break;
-            case L'\t': jsonStr += L"\\t";  break;
-            default:   jsonStr += c;       break;
+		case L'\\': jsonStr += L"\\\\"; break;
+		case L'"':  jsonStr += L"\\\""; break;
+		case L'\b': jsonStr += L"\\b";  break;
+		case L'\f': jsonStr += L"\\f";  break;
+		case L'\n': jsonStr += L"\\n";  break;
+		case L'\r': jsonStr += L"\\r";  break;
+		case L'\t': jsonStr += L"\\t";  break;
+		default:   jsonStr += c;       break;
         }
     }
     return jsonStr;
 }
 
-void WinGuider::Core::WinOperation::DfsUITree(IUIAutomation* pAutomation, IUIAutomationElement* pElement, std::wstring& json) {
+void WinGuider::Core::WinOperation::DfsUITreeJSON(IUIAutomation* pAutomation,
+											  IUIAutomationElement* pElement, std::wstring& json) {
     if (!pElement) return;
 
     // 获取元素名称
@@ -346,7 +365,7 @@ void WinGuider::Core::WinOperation::DfsUITree(IUIAutomation* pAutomation, IUIAut
         for (size_t i = 0; i < pChildElements.size(); ++i) {
             IUIAutomationElement* pChild = pChildElements[i];
             if (pChild) {
-                DfsUITree(pAutomation, pChild, json);
+                DfsUITreeJSON(pAutomation, pChild, json);
                 pChild->Release();
                 if (i < pChildElements.size() - 1) {
                     json += L","; // 添加逗号分隔符
@@ -380,4 +399,17 @@ void WinGuider::Core::WinOperation::PrintJSON(const std::wstring json) {
             std::wcout << json[i];
         }
     }
+}
+
+std::vector<IUIAutomationElement*> WinGuider::Core::WinOperation::GetAllDescendants(
+    IUIAutomation* pAutomation, IUIAutomationElement* pElement) {
+    std::vector<IUIAutomationElement*> res;
+    std::vector<IUIAutomationElement*> childElements = GetChildElements(pAutomation, pElement);
+    for (IUIAutomationElement* child : childElements) {
+        res.push_back(child);
+        // 深度优先遍历 UI 树，获取所有子孙元素
+        std::vector<IUIAutomationElement*> descendants = GetAllDescendants(pAutomation, child);
+        res.insert(res.end(), descendants.begin(), descendants.end());
+    }
+    return res;
 }
