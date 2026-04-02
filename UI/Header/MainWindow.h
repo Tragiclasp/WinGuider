@@ -33,6 +33,7 @@ namespace WinGuider {
         void onNewConversation();
         void onConversationChanged(int index);
         void onDeleteConversation();
+        void showUserActionRequiredDialog(const QString &title, const QString &message);
 
     private:
         void applyTheme();

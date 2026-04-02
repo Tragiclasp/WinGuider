@@ -26,6 +26,7 @@ namespace WinGuider {
         void chatEventReceived(const QString &event, const QJsonObject &data);
         void chatChunkReceived(const QByteArray &chunk);
         void chatComplete(const WinGuider::Core::HttpService::HttpResponse &resp);
+        void userAttentionRequired(const QString &title, const QString &message);
 
     private slots:
         void onSendMessage();
@@ -39,6 +40,8 @@ namespace WinGuider {
     private:
         void connectEvent();
         void applyTheme();
+        void startChatRequest(const QString &message, const QString &uuid);
+        void resetRequestState(bool clearPendingMessage);
         QString appendWaitingUserMessage(const QString &content);
         QString takeWaitingUserMessage(const QString &uuid);
 
@@ -49,8 +52,13 @@ namespace WinGuider {
         QString m_conversationId;
         const QString m_botId;
         const QString m_userId;
+        QString m_pendingMessage;
+        QString m_pendingUuid;
 
         bool isConversationAvailable;
+        bool m_waitingForChatCreated = false;
+        bool m_errorReportedForCurrentRequest = false;
+        int m_retryCount = 0;
     };
 } // WinGuider
 

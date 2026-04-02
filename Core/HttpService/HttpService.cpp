@@ -8,6 +8,103 @@
 #include <QDebug>
 #include <QHash>
 
+namespace {
+    using namespace WinGuider::Core::HttpService;
+
+    void classifyResponse(HttpResponse &resp) {
+        if (resp.networkError != QNetworkReply::NoError) {
+            switch (resp.networkError) {
+                case QNetworkReply::TimeoutError:
+                case QNetworkReply::OperationCanceledError:
+                    resp.errorCategory = ErrorCategory::Timeout;
+                    resp.handlingAction = ErrorHandlingAction::InlineNotice;
+                    resp.retryable = true;
+                    resp.userMessage = QStringLiteral("The request timed out. Please try again in a moment.");
+                    break;
+                case QNetworkReply::TemporaryNetworkFailureError:
+                case QNetworkReply::RemoteHostClosedError:
+                    resp.errorCategory = ErrorCategory::Network;
+                    resp.handlingAction = ErrorHandlingAction::InlineNotice;
+                    resp.retryable = true;
+                    resp.userMessage = QStringLiteral("The connection was interrupted. You can try sending the request again.");
+                    break;
+                case QNetworkReply::HostNotFoundError:
+                case QNetworkReply::ConnectionRefusedError:
+                case QNetworkReply::ProxyConnectionRefusedError:
+                case QNetworkReply::ProxyNotFoundError:
+                case QNetworkReply::NetworkSessionFailedError:
+                    resp.errorCategory = ErrorCategory::Network;
+                    resp.handlingAction = ErrorHandlingAction::DialogRequired;
+                    resp.userMessage = QStringLiteral("Unable to reach the agent service. Please check your network or proxy settings.");
+                    break;
+                case QNetworkReply::AuthenticationRequiredError:
+                case QNetworkReply::ProxyAuthenticationRequiredError:
+                    resp.errorCategory = ErrorCategory::Authentication;
+                    resp.handlingAction = ErrorHandlingAction::DialogRequired;
+                    resp.userMessage = QStringLiteral("Authentication failed. Please verify your API token or proxy credentials.");
+                    break;
+                case QNetworkReply::ContentAccessDenied:
+                    resp.errorCategory = ErrorCategory::Permission;
+                    resp.handlingAction = ErrorHandlingAction::DialogRequired;
+                    resp.userMessage = QStringLiteral("Access to the requested resource was denied. Please check your permissions and API configuration.");
+                    break;
+                case QNetworkReply::SslHandshakeFailedError:
+                    resp.errorCategory = ErrorCategory::Ssl;
+                    resp.handlingAction = ErrorHandlingAction::DialogRequired;
+                    resp.userMessage = QStringLiteral("A secure connection could not be established. Please check the TLS/OpenSSL configuration.");
+                    break;
+                default:
+                    resp.errorCategory = ErrorCategory::Network;
+                    resp.handlingAction = ErrorHandlingAction::InlineNotice;
+                    resp.userMessage = QStringLiteral("A network error occurred while contacting the agent service.");
+                    break;
+            }
+        } else if (resp.statusCode == 401) {
+            resp.errorCategory = ErrorCategory::Authentication;
+            resp.handlingAction = ErrorHandlingAction::DialogRequired;
+            resp.userMessage = QStringLiteral("Authentication failed. Please verify the API token.");
+        } else if (resp.statusCode == 403) {
+            resp.errorCategory = ErrorCategory::Permission;
+            resp.handlingAction = ErrorHandlingAction::DialogRequired;
+            resp.userMessage = QStringLiteral("The agent service rejected this request. Please check the account permissions.");
+        } else if (resp.statusCode == 408 || resp.statusCode == 504) {
+            resp.errorCategory = ErrorCategory::Timeout;
+            resp.handlingAction = ErrorHandlingAction::InlineNotice;
+            resp.retryable = true;
+            resp.userMessage = QStringLiteral("The agent service did not respond in time. Please retry shortly.");
+        } else if (resp.statusCode == 429) {
+            resp.errorCategory = ErrorCategory::RateLimit;
+            resp.handlingAction = ErrorHandlingAction::InlineNotice;
+            resp.retryable = true;
+            resp.userMessage = QStringLiteral("The agent service is busy right now. Please wait a moment and try again.");
+        } else if (resp.statusCode >= 500) {
+            resp.errorCategory = ErrorCategory::Server;
+            resp.handlingAction = ErrorHandlingAction::InlineNotice;
+            resp.retryable = true;
+            resp.userMessage = QStringLiteral("The agent service is temporarily unavailable. Please try again later.");
+        } else if (resp.statusCode >= 400) {
+            resp.errorCategory = ErrorCategory::Unknown;
+            resp.handlingAction = ErrorHandlingAction::DialogRequired;
+            resp.userMessage = QStringLiteral("The request was rejected by the agent service. Please review the current configuration and try again.");
+        }
+
+        if (resp.userMessage.isEmpty() && resp.hasError() && !resp.errorString.isEmpty()) {
+            resp.userMessage = resp.errorString;
+        }
+    }
+
+    HttpResponse buildResponse(QNetworkReply *reply, const QByteArray &bufferedData = QByteArray()) {
+        HttpResponse resp;
+        resp.networkError = reply->error();
+        resp.errorString = reply->errorString();
+        resp.statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        resp.data = bufferedData;
+        resp.data.append(reply->readAll());
+        classifyResponse(resp);
+        return resp;
+    }
+}
+
 namespace WinGuider::Core::HttpService {
     HttpService *HttpService::s_instance = nullptr;
 
@@ -42,10 +139,7 @@ namespace WinGuider::Core::HttpService {
 
         loop.exec();
 
-        resp.networkError = reply->error();
-        resp.errorString = reply->errorString();
-        resp.statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        resp.data = reply->readAll();
+        resp = buildResponse(reply);
 
         reply->deleteLater();
         return resp;
@@ -71,10 +165,7 @@ namespace WinGuider::Core::HttpService {
 
         loop.exec();
 
-        resp.networkError = reply->error();
-        resp.errorString = reply->errorString();
-        resp.statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        resp.data = reply->readAll();
+        resp = buildResponse(reply);
 
         reply->deleteLater();
         return resp;
@@ -114,12 +205,8 @@ namespace WinGuider::Core::HttpService {
 
         loop.exec();
 
-        auto &re = *reply;
-
         // Log response metadata and headers for debugging empty-body cases
-        resp.networkError = reply->error();
-        resp.errorString = reply->errorString();
-        resp.statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        resp = buildResponse(reply, acc);
 
         qDebug() << "Response finished. HTTP status:" << resp.statusCode << "networkError:" << resp.networkError << resp.errorString;
         qDebug() << "Response raw headers:";
@@ -130,7 +217,6 @@ namespace WinGuider::Core::HttpService {
         qDebug() << "Transfer-Encoding header:" << QString::fromUtf8(reply->rawHeader("Transfer-Encoding"));
 
         // Use accumulated data
-        resp.data = acc + reply->readAll();
         qDebug() << "Bytes accumulated:" << acc.size() << "bytesAvailable after finished:" << reply->bytesAvailable();
 
         if (resp.data.isEmpty()) {
@@ -164,10 +250,7 @@ namespace WinGuider::Core::HttpService {
 
         loop.exec();
 
-        resp.networkError = reply->error();
-        resp.errorString = reply->errorString();
-        resp.statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        resp.data = reply->readAll();
+        resp = buildResponse(reply);
 
         reply->deleteLater();
         return resp;
@@ -193,10 +276,7 @@ namespace WinGuider::Core::HttpService {
 
         loop.exec();
 
-        resp.networkError = reply->error();
-        resp.errorString = reply->errorString();
-        resp.statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        resp.data = reply->readAll();
+        resp = buildResponse(reply);
 
         reply->deleteLater();
         return resp;
@@ -220,10 +300,7 @@ namespace WinGuider::Core::HttpService {
 
         loop.exec();
 
-        resp.networkError = reply->error();
-        resp.errorString = reply->errorString();
-        resp.statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        resp.data = reply->readAll();
+        resp = buildResponse(reply);
 
         reply->deleteLater();
         return resp;
@@ -317,11 +394,7 @@ namespace WinGuider::Core::HttpService {
 
     void HttpService::onReplyFinished(QNetworkReply *reply) {
         if (!reply) return;
-        HttpResponse resp;
-        resp.networkError = reply->error();
-        resp.errorString = reply->errorString();
-        resp.statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        resp.data = reply->readAll();
+        HttpResponse resp = buildResponse(reply);
 
         // 仅对异步请求发出带 id 的信号
         if (const auto it = m_pendingRequests.find(reply); it != m_pendingRequests.end()) {

@@ -7,7 +7,7 @@
 #include <functional>
 
 namespace WinGuider::Core::HttpService::AIService {
-    const QString API_TOKEN = "pat_VeKjSfpMygZHPxYNDYoIc6ayp5zf6AsLGK8zAaAkDGhxPP2b49gp7PE3jIgrMutV";
+    const QString API_TOKEN = "pat_XTUQLUqq6GAmnrwreAxK8ZTwGWTGwGTr7tuPxG4lZSdy5PYqV8AdYCrIUKHWlCZx";
     const QString API_URL = "https://api.coze.cn";
 
     // 创建会话（同步）。传入完整的请求 body（参照 API 文档）。

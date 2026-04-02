@@ -9,11 +9,49 @@
 #include <QHash>
 
 namespace WinGuider::Core::HttpService {
+	enum class ErrorCategory {
+		None,
+		Network,
+		Timeout,
+		Authentication,
+		Permission,
+		RateLimit,
+		Server,
+		Ssl,
+		InvalidResponse,
+		ApiBusiness,
+		LocalStorage,
+		Unknown
+	};
+
+	enum class ErrorHandlingAction {
+		None,
+		SilentHandled,
+		InlineNotice,
+		DialogRequired
+	};
+
 	struct HttpResponse {
 		int statusCode = -1;
 		QByteArray data;
 		QNetworkReply::NetworkError networkError = QNetworkReply::NoError;
 		QString errorString;
+		ErrorCategory errorCategory = ErrorCategory::None;
+		ErrorHandlingAction handlingAction = ErrorHandlingAction::None;
+		bool retryable = false;
+		QString userMessage;
+
+		[[nodiscard]] bool hasTransportError() const {
+			return networkError != QNetworkReply::NoError;
+		}
+
+		[[nodiscard]] bool hasHttpError() const {
+			return statusCode == 0 || statusCode >= 400;
+		}
+
+		[[nodiscard]] bool hasError() const {
+			return hasTransportError() || hasHttpError();
+		}
 	};
 
 	class HttpService final : public QObject {

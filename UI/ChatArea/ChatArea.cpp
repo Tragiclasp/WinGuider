@@ -8,6 +8,22 @@
 #include "ui_ChatArea.h"
 #include "../../Theme/Header/ThemeManager.h"
 
+namespace {
+    bool shouldRequestUserAction(const QString &message) {
+        const QString normalized = message.toLower();
+        return normalized.contains("token")
+            || normalized.contains("auth")
+            || normalized.contains("permission")
+            || normalized.contains("forbidden")
+            || normalized.contains("ssl")
+            || normalized.contains("tls")
+            || normalized.contains("proxy")
+            || normalized.contains(QStringLiteral("配置"))
+            || normalized.contains(QStringLiteral("权限"))
+            || normalized.contains(QStringLiteral("证书"));
+    }
+}
+
 namespace WinGuider {
     ChatArea::ChatArea(QWidget *parent) : QWidget(parent), ui(new Ui::ChatArea), isConversationAvailable(false), m_botId("7599715890418352143"), m_userId("WinGuiderUser") {
         ui->setupUi(this);
@@ -63,45 +79,35 @@ namespace WinGuider {
     void ChatArea::setConversation(const QString &name, const QString &id) {
         ui->messageDisplay->changeCurrentConversation(name);
         m_conversationId = id;
+        resetRequestState(true);
     }
 
-    // slots
+    void ChatArea::startChatRequest(const QString &message, const QString &uuid) {
+        m_pendingMessage = message;
+        m_pendingUuid = uuid;
+        m_waitingForChatCreated = true;
+        m_errorReportedForCurrentRequest = false;
 
-    void ChatArea::onSendMessage() {
-        // 获取输入框的内容，去除首尾空白
-        QString message = ui->textField->toPlainText().trimmed();
-        if (message.isEmpty()) return;
-
-        // 检查是否已选择会话
-        if (m_conversationId.isEmpty()) {
-            QMessageBox::warning(this, "No Conversation", "Please create or select a conversation first.");
-            return;
-        }
-
-        const QString uuid = appendWaitingUserMessage(message);
-
-        // 生成元数据
         const QJsonObject meta_data = {
             {"uuid", uuid}
         };
 
-        // 使用弱指针防止对象销毁时的悬垂指针
         QPointer weakThis = this;
 
         qDebug() << "About to call AIService::chatAsync with params:"
                  << "conversationId:" << m_conversationId
                  << "botId:" << m_botId
                  << "userId:" << m_userId
-                 << "content:" << message;
+                 << "content:" << message
+                 << "retryCount:" << m_retryCount;
 
-        // 异步调用 AIService::chatAsync 发起对话（开启流式）
         const Core::HttpService::AIService::RequestId m_currentRequestId = WinGuider::Core::HttpService::AIService::chatAsync(
             m_conversationId,
             m_botId,
             m_userId,
             QString("知识问答：") + message,
             meta_data,
-            true,          // 开启流式
+            true,
             [weakThis](const QString &event, const QJsonObject &data) {
                 if (!weakThis) {
                     qDebug() << "Weak pointer expired in event callback";
@@ -126,6 +132,39 @@ namespace WinGuider {
         );
 
         qDebug() << "Called AIService::chatAsync, request ID:" << m_currentRequestId;
+    }
+
+    void ChatArea::resetRequestState(const bool clearPendingMessage) {
+        m_waitingForChatCreated = false;
+        m_errorReportedForCurrentRequest = false;
+        m_retryCount = 0;
+
+        if (!m_pendingUuid.isEmpty()) {
+            m_waitingUserMessages.remove(m_pendingUuid);
+        }
+
+        if (clearPendingMessage) {
+            m_pendingMessage.clear();
+            m_pendingUuid.clear();
+        }
+    }
+
+    // slots
+
+    void ChatArea::onSendMessage() {
+        // 获取输入框的内容，去除首尾空白
+        QString message = ui->textField->toPlainText().trimmed();
+        if (message.isEmpty()) return;
+
+        // 检查是否已选择会话
+        if (m_conversationId.isEmpty()) {
+            QMessageBox::warning(this, "No Conversation", "Please create or select a conversation first.");
+            return;
+        }
+
+        const QString uuid = appendWaitingUserMessage(message);
+        m_retryCount = 0;
+        startChatRequest(message, uuid);
     }
 
     void ChatArea::onChatEventReceived(const QString &event, const QJsonObject &data) {
@@ -164,6 +203,8 @@ namespace WinGuider {
                 if (const QString uuid = msgObj.value("uuid").toString(); !uuid.isEmpty()) {
                     const auto content = takeWaitingUserMessage(uuid);
 
+                    m_waitingForChatCreated = false;
+
                     // 显示用户消息
                     ui->messageDisplay->displaySelfMessage(content);
 
@@ -182,19 +223,32 @@ namespace WinGuider {
                 ui->messageDisplay->displayTime(data.value("completed_at").toInteger());
             }
             ui->messageDisplay->endDisplayStreamingText();
+            resetRequestState(true);
         }
         else if (event == "conversation.chat.failed") {
             // 对话失败
-            if (data.contains("last_error")) {
+            QString errMsg;
+            if (data.contains("last_error") && data.value("last_error").isObject()) {
                 const QJsonObject errObj = data.value("last_error").toObject();
-                const QString errMsg = errObj.value("msg").toString();
-                ui->messageDisplay->showFailedInfo(errMsg);
+                errMsg = errObj.value("msg").toString().trimmed();
+            }
+            if (errMsg.isEmpty()) {
+                errMsg = tr("The agent could not complete the current request.");
+            }
+
+            m_waitingForChatCreated = false;
+            m_errorReportedForCurrentRequest = true;
+            ui->messageDisplay->showFailedInfo(errMsg);
+            ui->messageDisplay->endDisplayStreamingText();
+
+            if (shouldRequestUserAction(errMsg)) {
+                emit userAttentionRequired(tr("Agent Request Failed"), errMsg);
             }
         }
         else if (event == "done") {
             // 流式传输正常结束
             qDebug() << "Stream done";
-            ui->messageDisplay->showSuccessInfo(QString("Success")); // TODO: 显示成功信息
+            ui->messageDisplay->endDisplayStreamingText();
         }
     }
 
@@ -209,14 +263,32 @@ namespace WinGuider {
 
     void ChatArea::onChatComplete(const WinGuider::Core::HttpService::HttpResponse &resp) {
         qDebug() << "Chat request complete. Status:" << resp.statusCode;
-        if (resp.statusCode >= 400) {
-            ui->messageDisplay->showFailedInfo("[ERROR] HTTP " + QString::number(resp.statusCode) + " - " + resp.errorString);
-        } else if (resp.statusCode == 0) {
-            // 状态码为0通常表示网络错误
-            ui->messageDisplay->showFailedInfo("[NETWORK ERROR] Failed to connect to server. Please check your network connection and API configuration. Error: " + resp.errorString);
-        } else {
+
+        if (!resp.hasError()) {
             qDebug() << "Chat request successful. Response:" << resp.data;
+            return;
         }
+
+        const QString message = resp.userMessage.isEmpty() ? resp.errorString : resp.userMessage;
+        if (resp.retryable && m_retryCount < 1 && m_waitingForChatCreated && !m_pendingMessage.isEmpty()) {
+            ++m_retryCount;
+            ui->messageDisplay->showFailedInfo(tr("Temporary connection issue detected. Retrying once..."));
+            startChatRequest(m_pendingMessage, m_pendingUuid);
+            return;
+        }
+
+        m_waitingForChatCreated = false;
+        if (!m_errorReportedForCurrentRequest) {
+            ui->messageDisplay->showFailedInfo(message);
+            m_errorReportedForCurrentRequest = true;
+        }
+        ui->messageDisplay->endDisplayStreamingText();
+
+        if (resp.handlingAction == Core::HttpService::ErrorHandlingAction::DialogRequired) {
+            emit userAttentionRequired(tr("Chat Error"), message);
+        }
+
+        resetRequestState(true);
     }
 
     QString ChatArea::appendWaitingUserMessage(const QString &content) {
@@ -237,7 +309,7 @@ namespace WinGuider {
     }
     QString ChatArea::takeWaitingUserMessage(const QString &uuid) {
         if (m_waitingUserMessages.contains(uuid)) {
-            const QString content = m_waitingUserMessages.value(uuid);
+            const QString content = m_waitingUserMessages.take(uuid);
             qDebug() << "Catch user message:" << content << '(' << uuid << ')';
             return content;
         }

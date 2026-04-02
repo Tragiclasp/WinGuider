@@ -11,6 +11,85 @@ static QHash<WinGuider::Core::HttpService::AIService::RequestId, QByteArray> s_s
 // per-request connection storage to prevent early destruction
 static QHash<WinGuider::Core::HttpService::AIService::RequestId, QPair<QMetaObject::Connection, QMetaObject::Connection>> s_connections;
 
+namespace {
+    using namespace WinGuider::Core::HttpService;
+
+    QString extractApiMessage(const QJsonObject &obj) {
+        const QStringList keys = {
+            QStringLiteral("msg"),
+            QStringLiteral("message"),
+            QStringLiteral("error_message"),
+            QStringLiteral("error")
+        };
+
+        for (const auto &key : keys) {
+            if (obj.contains(key) && obj.value(key).isString()) {
+                const QString value = obj.value(key).toString().trimmed();
+                if (!value.isEmpty()) return value;
+            }
+        }
+
+        if (obj.contains("last_error") && obj.value("last_error").isObject()) {
+            return extractApiMessage(obj.value("last_error").toObject());
+        }
+
+        return {};
+    }
+
+    bool isActionableAgentMessage(const QString &message) {
+        const QString normalized = message.toLower();
+        return normalized.contains("token")
+            || normalized.contains("auth")
+            || normalized.contains("unauthorized")
+            || normalized.contains("forbidden")
+            || normalized.contains("permission")
+            || normalized.contains("ssl")
+            || normalized.contains("tls")
+            || normalized.contains("certificate")
+            || normalized.contains("proxy")
+            || normalized.contains(QStringLiteral("配置"))
+            || normalized.contains(QStringLiteral("权限"))
+            || normalized.contains(QStringLiteral("密钥"))
+            || normalized.contains(QStringLiteral("证书"));
+    }
+
+    void enrichAgentResponse(HttpResponse &resp) {
+        const QByteArray trimmed = resp.data.trimmed();
+        if (trimmed.isEmpty() || !trimmed.startsWith('{')) {
+            return;
+        }
+
+        QJsonParseError parseErr;
+        const QJsonDocument doc = QJsonDocument::fromJson(trimmed, &parseErr);
+        if (parseErr.error != QJsonParseError::NoError || !doc.isObject()) {
+            if (!resp.hasError()) {
+                resp.errorCategory = ErrorCategory::InvalidResponse;
+                resp.handlingAction = ErrorHandlingAction::InlineNotice;
+                resp.userMessage = QStringLiteral("The agent service returned an invalid response.");
+            }
+            return;
+        }
+
+        const QJsonObject obj = doc.object();
+        const int code = obj.value("code").toInt(0);
+        const QString apiMessage = extractApiMessage(obj);
+
+        if (code != 0) {
+            resp.errorCategory = ErrorCategory::ApiBusiness;
+            if (resp.handlingAction == ErrorHandlingAction::None) {
+                resp.handlingAction = isActionableAgentMessage(apiMessage)
+                    ? ErrorHandlingAction::DialogRequired
+                    : ErrorHandlingAction::InlineNotice;
+            }
+            resp.userMessage = apiMessage.isEmpty()
+                ? QStringLiteral("The agent service returned an error.")
+                : apiMessage;
+        } else if (resp.userMessage.isEmpty() && !apiMessage.isEmpty() && resp.hasError()) {
+            resp.userMessage = apiMessage;
+        }
+    }
+}
+
 namespace WinGuider::Core::HttpService::AIService {
     WinGuider::Core::HttpService::HttpResponse createConversationSync(
         const QString &bot_id,
@@ -31,6 +110,7 @@ namespace WinGuider::Core::HttpService::AIService {
         headers.insert("Authorization", QByteArray("Bearer ") + API_TOKEN.toUtf8());
 
         auto resp = HttpService::instance()->postSyncWithHeaders(url, body, headers, "application/json", timeoutMs);
+        enrichAgentResponse(resp);
         qDebug() << "AIService::createConversationSync -> Response status:" << resp.statusCode << "error:" << resp.errorString;
         if (!resp.data.isEmpty()) qDebug() << "AIService::createConversationSync -> Response body:" << QString::fromUtf8(resp.data);
         else qDebug() << "AIService::createConversationSync -> Response body is empty";
@@ -55,11 +135,14 @@ namespace WinGuider::Core::HttpService::AIService {
         const RequestId reqId = HttpService::instance()->postAsyncWithHeaders(url, body, headers, "application/json", timeoutMs);
 
         // 连接完成回调
-        QMetaObject::Connection finishedConn = QObject::connect(HttpService::instance(), &HttpService::requestFinished,
-                                         [reqId, onComplete, &finishedConn](HttpService::RequestId id, const WinGuider::Core::HttpService::HttpResponse &resp) mutable {
+        auto finishedConn = std::make_shared<QMetaObject::Connection>();
+        *finishedConn = QObject::connect(HttpService::instance(), &HttpService::requestFinished,
+                                         [reqId, onComplete, finishedConn](HttpService::RequestId id, const WinGuider::Core::HttpService::HttpResponse &resp) mutable {
                                              if (id != reqId) return;
-                                             if (onComplete) onComplete(resp);
-                                             QObject::disconnect(finishedConn);
+                                             auto normalizedResp = resp;
+                                             enrichAgentResponse(normalizedResp);
+                                             if (onComplete) onComplete(normalizedResp);
+                                             QObject::disconnect(*finishedConn);
                                          });
 
         return reqId;
@@ -82,7 +165,9 @@ namespace WinGuider::Core::HttpService::AIService {
         QHash<QByteArray, QByteArray> headers;
         headers.insert("Authorization", QByteArray("Bearer ") + API_TOKEN.toUtf8());
 
-        return HttpService::instance()->postSyncWithHeaders(url, body, headers, "application/json", timeoutMs);
+        auto resp = HttpService::instance()->postSyncWithHeaders(url, body, headers, "application/json", timeoutMs);
+        enrichAgentResponse(resp);
+        return resp;
     }
 
     RequestId retrieveConversationAsync(const QString &conversationId,
@@ -105,11 +190,14 @@ namespace WinGuider::Core::HttpService::AIService {
 
         const RequestId reqId = HttpService::instance()->postAsyncWithHeaders(url, body, headers, "application/json", timeoutMs);
 
-        QMetaObject::Connection finishedConn = QObject::connect(HttpService::instance(), &HttpService::requestFinished,
-                                         [reqId, onComplete, &finishedConn](HttpService::RequestId id, const WinGuider::Core::HttpService::HttpResponse &resp) mutable {
+        auto finishedConn = std::make_shared<QMetaObject::Connection>();
+        *finishedConn = QObject::connect(HttpService::instance(), &HttpService::requestFinished,
+                                         [reqId, onComplete, finishedConn](HttpService::RequestId id, const WinGuider::Core::HttpService::HttpResponse &resp) mutable {
                                              if (id != reqId) return;
-                                             if (onComplete) onComplete(resp);
-                                             QObject::disconnect(finishedConn);
+                                             auto normalizedResp = resp;
+                                             enrichAgentResponse(normalizedResp);
+                                             if (onComplete) onComplete(normalizedResp);
+                                             QObject::disconnect(*finishedConn);
                                          });
 
         return reqId;
@@ -128,7 +216,9 @@ namespace WinGuider::Core::HttpService::AIService {
         QHash<QByteArray, QByteArray> headers;
         headers.insert("Authorization", QByteArray("Bearer ") + API_TOKEN.toUtf8());
 
-        return HttpService::instance()->postSyncWithHeaders(url, body, headers, "application/json", timeoutMs);
+        auto resp = HttpService::instance()->postSyncWithHeaders(url, body, headers, "application/json", timeoutMs);
+        enrichAgentResponse(resp);
+        return resp;
     }
 
     RequestId clearConversationContextAsync(const QString &conversationId,
@@ -147,11 +237,14 @@ namespace WinGuider::Core::HttpService::AIService {
 
         const RequestId reqId = HttpService::instance()->postAsyncWithHeaders(url, body, headers, "application/json", timeoutMs);
 
-        QMetaObject::Connection finishedConn = QObject::connect(HttpService::instance(), &HttpService::requestFinished,
-                                         [reqId, onComplete, &finishedConn](HttpService::RequestId id, const WinGuider::Core::HttpService::HttpResponse &resp) mutable {
+        auto finishedConn = std::make_shared<QMetaObject::Connection>();
+        *finishedConn = QObject::connect(HttpService::instance(), &HttpService::requestFinished,
+                                         [reqId, onComplete, finishedConn](HttpService::RequestId id, const WinGuider::Core::HttpService::HttpResponse &resp) mutable {
                                              if (id != reqId) return;
-                                             if (onComplete) onComplete(resp);
-                                             QObject::disconnect(finishedConn);
+                                             auto normalizedResp = resp;
+                                             enrichAgentResponse(normalizedResp);
+                                             if (onComplete) onComplete(normalizedResp);
+                                             QObject::disconnect(*finishedConn);
                                          });
 
         return reqId;
@@ -163,7 +256,9 @@ namespace WinGuider::Core::HttpService::AIService {
         QHash<QByteArray, QByteArray> headers;
         headers.insert("Authorization", QByteArray("Bearer ") + API_TOKEN.toUtf8());
 
-        return HttpService::instance()->deleteSyncWithHeaders(url, headers, timeoutMs);
+        auto resp = HttpService::instance()->deleteSyncWithHeaders(url, headers, timeoutMs);
+        enrichAgentResponse(resp);
+        return resp;
     }
 
     WinGuider::Core::HttpService::HttpResponse chatSync(const QString &conversationId,
@@ -191,7 +286,9 @@ namespace WinGuider::Core::HttpService::AIService {
         QHash<QByteArray, QByteArray> headers;
         headers.insert("Authorization", QByteArray("Bearer ") + API_TOKEN.toUtf8());
 
-        return HttpService::instance()->postSyncWithHeaders(url, body, headers, "application/json", timeoutMs);
+        auto resp = HttpService::instance()->postSyncWithHeaders(url, body, headers, "application/json", timeoutMs);
+        enrichAgentResponse(resp);
+        return resp;
     }
 
     RequestId chatAsync(const QString &conversationId,
@@ -306,7 +403,9 @@ namespace WinGuider::Core::HttpService::AIService {
                  [reqId, onCompleteCopy, connPtr](HttpService::RequestId id, const WinGuider::Core::HttpService::HttpResponse &resp) {
                      if (id != reqId) return;
                      try {
-                         if (onCompleteCopy && *onCompleteCopy) (*onCompleteCopy)(resp);
+                         auto normalizedResp = resp;
+                         enrichAgentResponse(normalizedResp);
+                         if (onCompleteCopy && *onCompleteCopy) (*onCompleteCopy)(normalizedResp);
                      } catch (...) {
                          qWarning() << "Exception in onComplete callback";
                      }
@@ -340,7 +439,9 @@ namespace WinGuider::Core::HttpService::AIService {
         QHash<QByteArray, QByteArray> headers;
         headers.insert("Authorization", QByteArray("Bearer ") + API_TOKEN.toUtf8());
 
-        return HttpService::instance()->postSyncWithHeaders(url, body, headers, "application/json", timeoutMs);
+        auto resp = HttpService::instance()->postSyncWithHeaders(url, body, headers, "application/json", timeoutMs);
+        enrichAgentResponse(resp);
+        return resp;
     }
 
     RequestId cancelChatAsync(const QString &conversationId,
@@ -361,11 +462,14 @@ namespace WinGuider::Core::HttpService::AIService {
 
         const RequestId reqId = HttpService::instance()->postAsyncWithHeaders(url, body, headers, "application/json", timeoutMs);
 
-        QMetaObject::Connection finishedConn = QObject::connect(HttpService::instance(), &HttpService::requestFinished,
-                                         [reqId, onComplete, &finishedConn](HttpService::RequestId id, const WinGuider::Core::HttpService::HttpResponse &resp) mutable {
+        auto finishedConn = std::make_shared<QMetaObject::Connection>();
+        *finishedConn = QObject::connect(HttpService::instance(), &HttpService::requestFinished,
+                                         [reqId, onComplete, finishedConn](HttpService::RequestId id, const WinGuider::Core::HttpService::HttpResponse &resp) mutable {
                                              if (id != reqId) return;
-                                             if (onComplete) onComplete(resp);
-                                             QObject::disconnect(finishedConn);
+                                             auto normalizedResp = resp;
+                                             enrichAgentResponse(normalizedResp);
+                                             if (onComplete) onComplete(normalizedResp);
+                                             QObject::disconnect(*finishedConn);
                                          });
 
         return reqId;

@@ -26,6 +26,23 @@ namespace WinGuider::Core::ConversationManager {
         }
     };
 
+    struct ConversationCreateResult {
+        bool success = false;
+        bool remoteSynced = false;
+        bool localSaved = false;
+        bool dialogRecommended = false;
+        QString message;
+        Conversation conversation;
+    };
+
+    struct ConversationDeleteResult {
+        bool success = false;
+        bool remoteDeleted = false;
+        bool localDeleted = false;
+        bool dialogRecommended = false;
+        QString message;
+    };
+
     class ConversationManager {
     public:
         static ConversationManager &instance();
@@ -34,13 +51,13 @@ namespace WinGuider::Core::ConversationManager {
         void loadConversations();
 
         // 保存会话列表到本地
-        void saveConversations();
+        bool saveConversations();
 
         // 创建新会话
-        Conversation createConversation(const QString &bot_id, const QString &name);
+        ConversationCreateResult createConversation(const QString &bot_id, const QString &name);
 
         // 删除会话
-        void deleteConversation(const QString &id);
+        ConversationDeleteResult deleteConversation(const QString &id);
 
         // 获取所有会话
         QVector<Conversation> getConversations() const;

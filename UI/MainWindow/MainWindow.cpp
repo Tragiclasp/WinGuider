@@ -9,6 +9,7 @@
 #include <QComboBox>
 #include <QInputDialog>
 #include <QMessageBox>
+#include <QStatusBar>
 
 #include "ConversationManager.h"
 #include "ui_MainWindow.h"
@@ -165,6 +166,8 @@ namespace WinGuider {
         connect(this, &MainWindow::textFieldAvailableChanged, ui->operationArea, &OperationArea::setTextFieldEnabled);
         connect(this, &MainWindow::currentConversationChanged, ui->chatArea, &ChatArea::setConversation);
         connect(this, &MainWindow::currentConversationChanged, ui->operationArea, &OperationArea::setConversation);
+        connect(ui->chatArea, &ChatArea::userAttentionRequired, this, &MainWindow::showUserActionRequiredDialog);
+        connect(ui->operationArea, &OperationArea::userAttentionRequired, this, &MainWindow::showUserActionRequiredDialog);
     }
 
     void MainWindow::updateConversations() {
@@ -186,13 +189,35 @@ namespace WinGuider {
     }
 
     
+    void MainWindow::showUserActionRequiredDialog(const QString &title, const QString &message) {
+        statusBar()->showMessage(message, 8000);
+
+        const QString normalized = message.toLower();
+        if (normalized.contains("token") || normalized.contains("auth") || normalized.contains("permission")
+            || normalized.contains("ssl") || normalized.contains(QStringLiteral("配置")) || normalized.contains(QStringLiteral("权限"))) {
+            QMessageBox::critical(this, title, message);
+        } else {
+            QMessageBox::warning(this, title, message);
+        }
+    }
+
     void MainWindow::onNewConversation() {
         bool ok;
         const QString name = QInputDialog::getText(this, tr("New Conversation"), tr("Enter conversation name:"), QLineEdit::Normal, "", &ok);
         if (!ok || name.isEmpty()) return;
 
         auto &manager = WinGuider::Core::ConversationManager::ConversationManager::instance();
-        const auto [c_id, c_name] = manager.createConversation(m_botId, name);
+        const auto result = manager.createConversation(m_botId, name);
+        statusBar()->showMessage(result.message, 5000);
+
+        if (!result.success) {
+            if (result.dialogRecommended) {
+                showUserActionRequiredDialog(tr("Create Conversation Failed"), result.message);
+            }
+            return;
+        }
+
+        const QString c_id = result.conversation.id;
 
         // 重新加载会话列表并选中新创建的会话
         updateConversations();
@@ -239,7 +264,15 @@ namespace WinGuider {
 
         if (ret == QMessageBox::Yes) {
             auto &manager = WinGuider::Core::ConversationManager::ConversationManager::instance();
-            manager.deleteConversation(convId);
+            const auto result = manager.deleteConversation(convId);
+            statusBar()->showMessage(result.message, 5000);
+
+            if (!result.success) {
+                if (result.dialogRecommended) {
+                    showUserActionRequiredDialog(tr("Delete Conversation Failed"), result.message);
+                }
+                return;
+            }
 
             // 重新加载会话
             updateConversations();
