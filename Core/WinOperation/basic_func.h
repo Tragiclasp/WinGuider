@@ -5,6 +5,14 @@
 #include "exceptions.h"
 
 namespace WinGuider::Core::WinOperation {
+    struct UITree {
+        IUIAutomationElement* element; // 当前结点元素
+        std::vector<UITree*>  children; // 子结点列表
+        int                   numElements; // 当前结点及其子孙元素总数
+    };
+}
+
+namespace WinGuider::Core::WinOperation {
     IUIAutomationElement* SearchForWindowByName(const wchar_t* windowName,
 												IUIAutomation* pAutomation); // 搜索指定名称的窗口
     IUIAutomation*        GetAutomationPtr(); // 获取 IUIAutomation 指针
@@ -34,12 +42,23 @@ namespace WinGuider::Core::WinOperation {
     std::wstring                       ToJSONString(const wchar_t* str);
 	// 深度优先遍历 UI 树（仅限一个页面内），构建为 JSON 字符串
     void                               DfsUITreeJSON(IUIAutomation* pAutomation,
-												 IUIAutomationElement* pElement,
-												 std::wstring&         json);
+													 IUIAutomationElement* pElement,
+													 std::wstring&         json);
     void                               PrintJSON(const std::wstring json); // 打印 JSON 字符串
-	// 获取所有子孙元素
+    // 打印部分 JSON 字符串
+    void                               PrintSubJSON(const std::wstring json, int& indent,
+                                                    bool& inString);
+	// 获取所有子孙元素（仅存储为列表）
     std::vector<IUIAutomationElement*> GetAllDescendants(IUIAutomation* pAutomation,
 														 IUIAutomationElement* pElement);
+    std::wstring                       GetElementName(IUIAutomationElement* pElement); // 获取元素名称
+    // 将 JSON 写入文件
+    void                               WriteJSONToFile(const std::wstring json, 
+													   const std::string  filename);
+    // 点击指定区域
+    void                               ClickRect(IUIAutomationElement* pWindow, RECT rect);
+    UITree*                            GetUITree(IUIAutomation* pAutomation, 
+												 IUIAutomationElement* pElement);
 }
 
 #endif // BASIC_FUNC_H

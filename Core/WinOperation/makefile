@@ -1,5 +1,5 @@
 all : WinOperation.o basic_func.o exceptions.o
-	g++ -g WinOperation.o basic_func.o exceptions.o -lole32 -loleaut32 -lshell32 -o WinOperation
+	g++ -g -static WinOperation.o basic_func.o exceptions.o -lole32 -loleaut32 -lshell32 -o WinOperation
 WinOperation.o : WinOperation.cpp
 	g++ -g -c WinOperation.cpp
 basic_func.o : basic_func.cpp

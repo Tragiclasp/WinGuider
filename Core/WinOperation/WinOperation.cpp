@@ -2,18 +2,29 @@
 
 namespace WinGuider::Core::Test {
     int WinOperationTest(int &argc, char *argv[]) {
+        srand((unsigned int)time(nullptr)); // 设置随机数种子
         try {
-            WinOperation::BasicCmdArg basicArg = WinOperation::OpenSettings();
-            std::wstring uiTree = WinOperation::GetUITreeJSON(basicArg.pAutomation, 
-															  basicArg.pWindow);
-            WinOperation::PrintJSON(uiTree);
+            WinOperation::BasicCmdArg basicArg = WinOperation::OpenControl();
+            std::vector<std::wstring> route;
+            std::vector<std::wstring> containerClicked;
+            std::wstring json;
+            int indent = 0;
+            bool inString = false;
+            //std::wstring json = WinOperation::GetUITreeJSON(basicArg.pAutomation, basicArg.pWindow);
+            freopen("ui_tree.json", "w", stdout);
+            WinOperation::GetCompleteUITreeJSON(basicArg.pAutomation, basicArg.pWindow, json, route,
+												containerClicked, indent, inString);
+            //WinOperation::WriteJSONToFile(json, "ui_tree.json");
             // 释放资源
+            fclose(stdin);
             if (basicArg.pAutomation) basicArg.pAutomation->Release();
             if (basicArg.pWindow) basicArg.pWindow->Release();
             if (basicArg.pContainer) basicArg.pContainer->Release();
         } catch (WinOperationException &e) {
-            std::cerr << "WinOperationException caught: " << e.what() << " (type " << e.type << ")"
-					  << std::endl;
+            std::cerr << "WinOperationException caught: ";
+            setlocale(LC_ALL, "zh-CN.UTF-8");
+            std::wcerr << e.whatW();
+            std::cerr << " (type " << e.type << ")" << std::endl;
             return e.type;
         } catch (std::exception &e) {
             std::cerr << "Standard exception caught: " << e.what() << std::endl;
@@ -291,4 +302,158 @@ WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::OpenCo
 									CONTROL_WINDOW_NOT_FOUND);
     }
     return (BasicCmdArg){pAutomation, pControlPanelWindow, nullptr};
+}
+
+void WinGuider::Core::WinOperation::GetCompleteUITreeJSON(
+    IUIAutomation* pAutomation, IUIAutomationElement* pWindow, std::wstring& json,
+	std::vector<std::wstring>& route, std::vector<std::wstring>& containerClicked, int& indent,
+    bool& inString
+	) {
+    /*
+    for (std::wstring step : route) {
+        setlocale(LC_ALL, "zh-CN.UTF-8");
+        std::wcout << step << " ";
+    }
+    std::wcout << std::endl;
+    */
+	json += L"{\"route\":\"";
+	for (int i = 0; i < route.size(); ++i) {
+        json += route[i];
+        if (i < route.size() - 1) json += L" > ";
+    }
+    json += L"\"";
+    json += /*L",\"current_page\":" + GetUITreeJSON(pAutomation, pWindow) + */L",\"children\":[";
+    PrintSubJSON(json, indent, inString);
+    json.clear();
+    /*
+	  std::vector<IUIAutomationElement*> descendants = GetAllDescendants(pAutomation, pWindow);
+	  for (int i = 0; i < descendants.size(); i++) {
+	  RECT rect = GetContainerRect((BasicCmdArg){pAutomation, pWindow, descendants[i]});
+	  if (rect.left == rect.right || rect.top == rect.bottom) continue; // 跳过不可见元素
+	  std::wstring containerName = GetElementName(descendants[i]);
+	  setlocale(LC_ALL, "zh-CN.UTF-8");
+	  std::wcout << L"Checking element: " << containerName << std::endl;
+	  if (containerName.empty()) continue; // 跳过没有名称的元素
+	  if (containerName == L"最小化 设置" || containerName == L"还原 设置" || 
+	  containerName == L"关闭 设置") 
+	  continue; // 跳过标题栏按钮
+	  bool containerAlreadyClicked = false;
+	  for (int j = 0; j < containerClicked.size(); ++j) {
+	  if (containerClicked[j] == containerName) {
+	  containerAlreadyClicked = true;
+	  break;
+	  }
+	  }
+	  if (containerAlreadyClicked) continue; // 跳过已经点击过的容器，避免死循环
+	  route.push_back(containerName);
+	  ClickRect(pWindow, rect);
+	  if (containerName != L"返回") containerClicked.push_back(containerName);
+	  GetCompleteUITreeJSON(pAutomation, pWindow, json, route, containerClicked);
+	  if (!route.empty()) route.pop_back();
+	  if (i < descendants.size() - 1) json += L","; // 添加逗号分隔符
+	  }
+    */
+    /*
+    UITree* uiTree = GetUITree(pAutomation, pWindow);
+    std::vector<IUIAutomationElement*> elementsToClick;
+    DfsToClick(pAutomation, pWindow, containerClicked, uiTree, elementsToClick);
+    for (int i = 0; i < elementsToClick.size(); ++i) {
+        route.push_back(GetElementName(elementsToClick[i]));
+        ClickRect(pWindow, GetContainerRect((BasicCmdArg){pAutomation, pWindow, 
+														  elementsToClick[i]}));
+        GetCompleteUITreeJSON(pAutomation, pWindow, json, route, containerClicked);
+        route.pop_back();
+        if (i < elementsToClick.size() - 1) json += L","; // 添加逗号分隔符
+    }
+    */
+    if (route.size() >= 64) { // 限制最大递归深度
+        json += L"]}"; // 关闭当前页面的 JSON 对象
+        PrintSubJSON(json, indent, inString);
+        json.clear();
+        try {
+            ClickContainer((BasicCmdArg){pAutomation, pWindow, nullptr}, L"后退 (Alt + 向左键)"); // 点击返回按钮返回上一层
+        } catch (WinOperationException &e) {
+            // 懒得鸟你
+        }
+        return; // 达到最大递归深度，返回上一层
+    }
+    while (1) {
+        UITree* uiTree = GetUITree(pAutomation, pWindow);
+        std::vector<IUIAutomationElement*> elementsToClick;
+        if (!DfsToClick(pAutomation, pWindow, containerClicked, uiTree, elementsToClick)) {
+            /*
+            for (std::wstring step : route) {
+                setlocale(LC_ALL, "zh-CN.UTF-8");
+                std::wcout << step << " ";
+            }
+            std::wcout << std::endl;
+            */
+            //printf("Current page has %d elements\n", uiTree->numElements);
+            break; // 没有可点击的元素了，退出循环
+        }
+        //printf("%d elements to click\n", (int)elementsToClick.size());
+        int randIndex = rand() % elementsToClick.size(); // 随机选择一个元素点击
+        std::wstring containerName = GetElementName(elementsToClick[randIndex]);
+        try {
+            ClickRect(pWindow, GetContainerRect((BasicCmdArg){pAutomation, pWindow, 
+                                                elementsToClick[randIndex]}));
+            route.push_back(containerName);
+            containerClicked.push_back(containerName);
+            GetCompleteUITreeJSON(pAutomation, pWindow, json, route, containerClicked, indent, inString);
+            json += L","; // 添加逗号分隔符
+            route.pop_back();
+        } catch (...) {
+            containerClicked.push_back(containerName); // 即使点击失败了也记录下来，避免死循环
+        }
+    }
+    if (!json.empty() && json.back() == L',') json.pop_back(); // 移除最后一个逗号
+    json += L"]}"; // 关闭当前页面的 JSON 对象
+    PrintSubJSON(json, indent, inString);
+    json.clear();
+    try {
+        ClickContainer((BasicCmdArg){pAutomation, pWindow, nullptr}, L"后退 (Alt + 向左键)"); // 点击返回按钮返回上一层
+    } catch (WinOperationException &e) {
+        // 懒得鸟你
+    }
+}
+
+bool WinGuider::Core::WinOperation::DfsToClick(IUIAutomation* pAutomation, 
+											   IUIAutomationElement* pWindow, 
+											   std::vector<std::wstring>& containerClicked, 
+											   UITree*                    crtNode,
+                                               std::vector<IUIAutomationElement*>& elementsToClick
+    ) {
+    if (!crtNode || !crtNode->element) return false;
+    bool clicked = false;
+    for (UITree* child : crtNode->children) {
+        if (DfsToClick(pAutomation, pWindow, containerClicked, child, elementsToClick)) {
+			clicked = true;
+            //break;
+        }
+    }
+    if (!clicked) {
+        RECT rect = GetContainerRect((BasicCmdArg){pAutomation, pWindow, crtNode->element});
+        if (rect.left == rect.right || rect.top == rect.bottom) return clicked; // 跳过不可见元素
+        std::wstring containerName = GetElementName(crtNode->element);
+        if (containerName.empty()) return clicked; // 跳过没有名称的元素
+        if (containerName == L"最小化" || containerName == L"还原" || 
+            containerName == L"关闭" || containerName == L"后退 (Alt + 向左键)") 
+            return clicked; // 跳过标题栏按钮
+        /*
+        void* pControl = GetControlByType(crtNode->element, UIA_InvokePatternId);
+        if (!pControl) return clicked; // 不是可点击的控件，跳过
+        */
+        bool containerAlreadyClicked = false;
+        for (int j = 0; j < containerClicked.size(); ++j) {
+            if (containerClicked[j] == containerName) {
+                containerAlreadyClicked = true;
+                break;
+            }
+        }
+        if (containerAlreadyClicked) return clicked; // 跳过已经点击过的容器，避免死循环
+        elementsToClick.push_back(crtNode->element);
+        ///* if (containerName != L"返回") */containerClicked.push_back(containerName);
+        clicked = true;
+    }
+    return clicked;
 }
