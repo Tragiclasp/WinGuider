@@ -299,7 +299,7 @@ IUIAutomationElement* WinGuider::Core::WinOperation::ScrollForElement(
 }
 
 std::wstring WinGuider::Core::WinOperation::GetUITreeJSON(IUIAutomation* pAutomation,
-													  IUIAutomationElement* pWindow) {
+														  IUIAutomationElement* pWindow) {
     std::wstring res;
     DfsUITreeJSON(pAutomation, pWindow, res);
     return res;
@@ -344,7 +344,7 @@ std::wstring WinGuider::Core::WinOperation::ToJSONString(const wchar_t* str) {
 }
 
 void WinGuider::Core::WinOperation::DfsUITreeJSON(IUIAutomation* pAutomation,
-											  IUIAutomationElement* pElement, std::wstring& json) {
+												  IUIAutomationElement* pElement, std::wstring& json) {
     if (!pElement) return;
 
     // 获取元素名称
@@ -412,4 +412,105 @@ std::vector<IUIAutomationElement*> WinGuider::Core::WinOperation::GetAllDescenda
         res.insert(res.end(), descendants.begin(), descendants.end());
     }
     return res;
+}
+
+std::wstring WinGuider::Core::WinOperation::GetElementName(IUIAutomationElement* pElement) {
+    std::wstring name = L"";
+    if (!pElement) return name;
+    BSTR bstrName;
+    HRESULT hr = pElement->get_CurrentName(&bstrName);
+    if (SUCCEEDED(hr) && bstrName) {
+        name = bstrName;
+        SysFreeString(bstrName);
+    }
+    return name;
+}
+
+void WinGuider::Core::WinOperation::WriteJSONToFile(const std::wstring json, 
+													const std::string  filename) {
+    freopen(filename.c_str(), "w", stdout);
+    int indent = 0;
+    bool inString = false;
+    for (size_t i = 0; i < json.length(); ++i) {
+        if (json[i] == L'"') inString = !inString; // 切换字符串状态
+        if (json[i] == L'{' && !inString) {
+            std::cout << std::endl;
+            for (int j = 0; j < indent * 4; j++) std::cout << " ";
+            std::cout << "{" << std::endl;
+            indent++;
+            for (int j = 0; j < indent * 4; j++) std::cout << " ";
+        } else if (json[i] == L'}' && !inString) {
+            indent--;
+            std::cout << std::endl;
+            for (int j = 0; j < indent * 4; j++) std::cout << " ";
+            std::cout << "}";
+        } else if (json[i] == L',' && !inString) {
+            std::cout << "," << std::endl;
+            for (int j = 0; j < indent * 4; j++) std::cout << " ";
+        } else {
+            setlocale(LC_ALL, "zh-CN.UTF-8");
+            std::wcout << json[i];
+        }
+    }
+    fclose(stdout);
+}
+
+void WinGuider::Core::WinOperation::ClickRect(IUIAutomationElement* pWindow, RECT rect) {
+    // 获取窗口句柄并置前
+    HWND hwnd = nullptr;
+    pWindow->get_CurrentNativeWindowHandle((UIA_HWND*)&hwnd);
+    SetForegroundWindow(hwnd);
+    Sleep(500);
+    // 模拟点击
+    SetCursorPos((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+    INPUT input[2] = {0};
+    input[0].type = INPUT_MOUSE;
+    input[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;
+    input[1].type = INPUT_MOUSE;
+    input[1].mi.dwFlags = MOUSEEVENTF_LEFTUP;
+    SendInput(2, input, sizeof(INPUT));
+}
+
+WinGuider::Core::WinOperation::UITree* WinGuider::Core::WinOperation::GetUITree(
+    IUIAutomation* pAutomation,
+	IUIAutomationElement* pElement) {
+    if (!pElement) return nullptr;
+    UITree* node = new UITree();
+    node->element = pElement;
+    node->numElements = 1; // 包含自身
+
+    std::vector<IUIAutomationElement*> childElements = GetChildElements(pAutomation, pElement);
+    for (IUIAutomationElement* child : childElements) {
+        UITree* childNode = GetUITree(pAutomation, child);
+        if (childNode) {
+            node->children.push_back(childNode);
+            node->numElements += childNode->numElements;
+        }
+    }
+    return node;
+}
+
+void WinGuider::Core::WinOperation::PrintSubJSON(const std::wstring json, int& indent,
+                                                 bool& inString) {
+    for (size_t i = 0; i < json.length(); ++i) {
+        if (json[i] == L'"') inString = !inString; // 切换字符串状态
+        if (json[i] == L'{' && !inString) {
+            std::cout << std::endl;
+            for (int j = 0; j < indent * 4; j++) std::cout << " ";
+            std::cout << "{" << std::endl;
+            indent++;
+            for (int j = 0; j < indent * 4; j++) std::cout << " ";
+        } else if (json[i] == L'}' && !inString) {
+            indent--;
+            std::cout << std::endl;
+            for (int j = 0; j < indent * 4; j++) std::cout << " ";
+            std::cout << "}";
+        } else if (json[i] == L',' && !inString) {
+            std::cout << "," << std::endl;
+            for (int j = 0; j < indent * 4; j++) std::cout << " ";
+        } else {
+            setlocale(LC_ALL, "zh-CN.UTF-8");
+            std::wcout << json[i];
+        }
+    }
 }
