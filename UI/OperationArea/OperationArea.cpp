@@ -21,6 +21,32 @@ namespace {
         QString summary;
     };
 
+    struct ParsedCommandLine {
+        bool valid = false;
+        QString displayLine;
+        QString commandName;
+        QString argumentText;
+    };
+
+    ParsedCommandLine parseCommandLine(const QString &rawLine) {
+        ParsedCommandLine parsed;
+        parsed.displayLine = rawLine.trimmed();
+        if (parsed.displayLine.isEmpty()) {
+            return parsed;
+        }
+
+        const int separatorIndex = parsed.displayLine.indexOf(QRegularExpression(QStringLiteral("\\s")));
+        if (separatorIndex < 0) {
+            parsed.commandName = parsed.displayLine.toLower();
+        } else {
+            parsed.commandName = parsed.displayLine.left(separatorIndex).trimmed().toLower();
+            parsed.argumentText = parsed.displayLine.mid(separatorIndex + 1).trimmed();
+        }
+
+        parsed.valid = !parsed.commandName.isEmpty();
+        return parsed;
+    }
+
     void releaseState(WinGuider::Core::WinOperation::BasicCmdArg &state) {
         if (state.pContainer != nullptr) {
             state.pContainer->Release();
@@ -44,7 +70,7 @@ namespace {
         BasicCmdArg state{nullptr, nullptr, nullptr};
         bool success = true;
 
-        const QStringList commands = script.split(QRegularExpression(QStringLiteral("[\r\n;]+")), Qt::SkipEmptyParts);
+        const QStringList commands = script.split(QRegularExpression(QStringLiteral("[\r\n]+")), Qt::KeepEmptyParts);
         const QSet<QString> supportedCommands = {
             QStringLiteral("opensettings"),
             QStringLiteral("setcontainer"),
@@ -56,32 +82,27 @@ namespace {
         };
 
         for (const QString &rawLine : commands) {
-            const QString line = rawLine.trimmed();
-            if (line.isEmpty()) {
+            const ParsedCommandLine parsed = parseCommandLine(rawLine);
+            if (!parsed.valid) {
                 continue;
             }
 
-            const QStringList parts = line.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
-            if (parts.isEmpty()) {
-                continue;
-            }
-
-            const QString commandName = parts.first().toLower();
-            if (!supportedCommands.contains(commandName)) {
+            if (!supportedCommands.contains(parsed.commandName)) {
                 success = false;
-                logs << QObject::tr("Unsupported command: %1").arg(commandName);
+                logs << QObject::tr("Unsupported command: %1").arg(parsed.commandName);
                 break;
             }
 
             std::vector<std::wstring> nativeParts;
-            nativeParts.reserve(static_cast<size_t>(parts.size()));
-            for (const QString &part : parts) {
-                nativeParts.emplace_back(part.toStdWString());
+            nativeParts.reserve(parsed.argumentText.isEmpty() ? 1u : 2u);
+            nativeParts.emplace_back(parsed.commandName.toStdWString());
+            if (!parsed.argumentText.isEmpty()) {
+                nativeParts.emplace_back(parsed.argumentText.toStdWString());
             }
 
             try {
                 state = ExecuteCommand(state, nativeParts);
-                logs << QObject::tr("Executed: %1").arg(line);
+                logs << QObject::tr("Executed: %1").arg(parsed.displayLine);
             } catch (const WinOperationException &exception) {
                 success = false;
                 logs << QObject::tr("Command failed: %1").arg(QString::fromWCharArray(exception.whatW()));
@@ -213,8 +234,8 @@ void OperationArea::runLoadedCommands() {
 }
 
 void OperationArea::executeCommands() {
-    const QString script = m_commandEditor->toPlainText().trimmed();
-    if (script.isEmpty()) {
+    const QString script = m_commandEditor->toPlainText();
+    if (script.trimmed().isEmpty()) {
         updateStatus(tr("Enter at least one command first."), false);
         return;
     }
