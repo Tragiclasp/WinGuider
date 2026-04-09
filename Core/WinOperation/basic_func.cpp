@@ -514,3 +514,63 @@ void WinGuider::Core::WinOperation::PrintSubJSON(const std::wstring json, int& i
         }
     }
 }
+
+std::vector<WinGuider::Core::WinOperation::UITree*> WinGuider::Core::WinOperation::GetNodeRoute(
+    UITree* root, UITree* target) {
+    std::vector<UITree*> route;
+    if (!root || !target) return route;
+    std::vector<UITree*> routeStack;
+    UITree* crtNode = target;
+    while (crtNode && crtNode != root) {
+        routeStack.push_back(crtNode);
+        crtNode = crtNode->parent;
+    }
+    while (!routeStack.empty()) {
+        route.push_back(routeStack.back());
+        routeStack.pop_back();
+    }
+    return route; // 未找到目标节点
+}
+
+std::wstring WinGuider::Core::WinOperation::UITreeToJSON(UITree* node) {
+    if (!node) return L"";
+    std::wstring json = L"{\"name\":\"" + ToJSONString(node->name.c_str()) + L"\",\"children\":[";
+    for (size_t i = 0; i < node->children.size(); ++i) {
+        json += UITreeToJSON(node->children[i]);
+        if (i < node->children.size() - 1) json += L","; // 添加逗号分隔符
+    }
+    if (json.back() == L',') json.pop_back(); // 移除最后一个逗号
+    json += L"]}";
+    return json;
+}
+
+RECT WinGuider::Core::WinOperation::SearchForRect(UITree* root, const wchar_t* targetName) {
+    if (!root) return {0, 0, 0, 0};
+    for (UITree* child : root->children) {
+        RECT res = SearchForRect(child, targetName);
+        if (res.left != res.right && res.top != res.bottom) {
+            return res; // 找到目标元素且其矩形有效
+        }
+    }
+    if (GetElementName(root->element) == targetName) {
+        RECT rect;
+        HRESULT hr = root->element->get_CurrentBoundingRectangle(&rect);
+        if (FAILED(hr)) return {0, 0, 0, 0};
+        return rect;
+    }
+    return {0, 0, 0, 0}; // 未找到目标元素或矩形无效
+}
+
+std::vector<IUIAutomationElement*> WinGuider::Core::WinOperation::SearchForElementsByName(
+    UITree* root, const wchar_t* targetName) {
+    std::vector<IUIAutomationElement*> res;
+    if (!root) return res;
+    for (UITree* child : root->children) {
+        std::vector<IUIAutomationElement*> childRes = SearchForElementsByName(child, targetName);
+        res.insert(res.end(), childRes.begin(), childRes.end());
+    }
+    if (GetElementName(root->element) == targetName) {
+        res.push_back(root->element);
+    }
+    return res;
+}

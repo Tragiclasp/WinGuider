@@ -29,6 +29,7 @@ namespace WinGuider::Core::WinOperation {
     bool        DfsToClick(IUIAutomation* pAutomation, IUIAutomationElement* pWindow, 
                            std::vector<std::wstring>& containerClicked, UITree* crtNode,
                            std::vector<IUIAutomationElement*>& elementsToClick);
+    UITree*     BfsForUITree(IUIAutomation* pAutomation, IUIAutomationElement* pWindow);
 }
 
 #endif //WINGUIDER_WINOPERATION_H

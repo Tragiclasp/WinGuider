@@ -4,19 +4,23 @@ namespace WinGuider::Core::Test {
     int WinOperationTest(int &argc, char *argv[]) {
         srand((unsigned int)time(nullptr)); // 设置随机数种子
         try {
-            WinOperation::BasicCmdArg basicArg = WinOperation::OpenControl();
+            WinOperation::BasicCmdArg basicArg = WinOperation::OpenSettings();
+            /*
             std::vector<std::wstring> route;
             std::vector<std::wstring> containerClicked;
             std::wstring json;
             int indent = 0;
             bool inString = false;
+            */
             //std::wstring json = WinOperation::GetUITreeJSON(basicArg.pAutomation, basicArg.pWindow);
-            freopen("ui_tree.json", "w", stdout);
+            /*
             WinOperation::GetCompleteUITreeJSON(basicArg.pAutomation, basicArg.pWindow, json, route,
 												containerClicked, indent, inString);
-            //WinOperation::WriteJSONToFile(json, "ui_tree.json");
+                                                */
+            WinOperation::UITree* root = WinOperation::BfsForUITree(basicArg.pAutomation, basicArg.pWindow);
+            std::wstring json = WinOperation::UITreeToJSON(root);
+            WinOperation::WriteJSONToFile(json, "ui_tree_3.json");
             // 释放资源
-            fclose(stdin);
             if (basicArg.pAutomation) basicArg.pAutomation->Release();
             if (basicArg.pWindow) basicArg.pWindow->Release();
             if (basicArg.pContainer) basicArg.pContainer->Release();
@@ -108,7 +112,7 @@ WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::Execut
 WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::SetContainer(
 	BasicCmdArg basicArg, const wchar_t* containerName) {
     IUIAutomationElement* pContainer = nullptr;
-    for (int i = 0; i < 20; i++) {
+    for (int i = 0; i < 3; i++) {
         try {
             pContainer = FindElementByName(basicArg.pAutomation, basicArg.pWindow, containerName);
         } catch (WinOperationException &e) {
@@ -155,9 +159,20 @@ WinGuider::Core::WinOperation::BasicCmdArg WinGuider::Core::WinOperation::SetTog
 	BasicCmdArg basicArg, const wchar_t* state) {
     IUIAutomationTogglePattern* pToggle = nullptr;
     try {
+        /*
         pToggle = (IUIAutomationTogglePattern*)FindControlByType(basicArg.pAutomation,
 																 basicArg.pContainer,
 																 UIA_TogglePatternId);
+                                                                 */
+        UITree* uiTree = GetUITree(basicArg.pAutomation, basicArg.pWindow);
+        std::wstring containerName = GetElementName(basicArg.pContainer);
+        std::vector<IUIAutomationElement*> elements = SearchForElementsByName(
+            uiTree, containerName.c_str());
+        for (IUIAutomationElement* element : elements) {
+            pToggle = (IUIAutomationTogglePattern*)FindControlByType(basicArg.pAutomation, 
+                                                                     element, UIA_TogglePatternId);
+            if (pToggle) break;
+        }
     } catch (WinOperationException &e) {
         throw; // 重新抛出异常
     }
@@ -371,7 +386,7 @@ void WinGuider::Core::WinOperation::GetCompleteUITreeJSON(
         PrintSubJSON(json, indent, inString);
         json.clear();
         try {
-            ClickContainer((BasicCmdArg){pAutomation, pWindow, nullptr}, L"后退 (Alt + 向左键)"); // 点击返回按钮返回上一层
+            ClickContainer((BasicCmdArg){pAutomation, pWindow, nullptr}, L"返回"); // 点击返回按钮返回上一层
         } catch (WinOperationException &e) {
             // 懒得鸟你
         }
@@ -411,7 +426,7 @@ void WinGuider::Core::WinOperation::GetCompleteUITreeJSON(
     PrintSubJSON(json, indent, inString);
     json.clear();
     try {
-        ClickContainer((BasicCmdArg){pAutomation, pWindow, nullptr}, L"后退 (Alt + 向左键)"); // 点击返回按钮返回上一层
+        ClickContainer((BasicCmdArg){pAutomation, pWindow, nullptr}, L"返回"); // 点击返回按钮返回上一层
     } catch (WinOperationException &e) {
         // 懒得鸟你
     }
@@ -432,12 +447,18 @@ bool WinGuider::Core::WinOperation::DfsToClick(IUIAutomation* pAutomation,
         }
     }
     if (!clicked) {
-        RECT rect = GetContainerRect((BasicCmdArg){pAutomation, pWindow, crtNode->element});
+        RECT rect = {0, 0, 0, 0};
+        try {
+            rect = GetContainerRect((BasicCmdArg){pAutomation, pWindow, crtNode->element});
+        } catch (...) {
+            return clicked;
+        }
         if (rect.left == rect.right || rect.top == rect.bottom) return clicked; // 跳过不可见元素
         std::wstring containerName = GetElementName(crtNode->element);
         if (containerName.empty()) return clicked; // 跳过没有名称的元素
-        if (containerName == L"最小化" || containerName == L"还原" || 
-            containerName == L"关闭" || containerName == L"后退 (Alt + 向左键)") 
+        if (containerName == L"最小化 设置" || containerName == L"还原 设置" || 
+            containerName == L"关闭 设置" || containerName == L"返回" || 
+            containerName == L"最大化 设置") 
             return clicked; // 跳过标题栏按钮
         /*
         void* pControl = GetControlByType(crtNode->element, UIA_InvokePatternId);
@@ -456,4 +477,107 @@ bool WinGuider::Core::WinOperation::DfsToClick(IUIAutomation* pAutomation,
         clicked = true;
     }
     return clicked;
+}
+
+WinGuider::Core::WinOperation::UITree* WinGuider::Core::WinOperation::BfsForUITree(
+    IUIAutomation* pAutomation, IUIAutomationElement* pWindow
+) {
+    if (!pWindow) return nullptr;
+    std::vector<std::wstring> containerClicked; // 记录已经访问过的容器，避免死循环
+    std::queue<UITree*> nodeQueue; // BFS 队列
+    UITree* root = new UITree();
+    root->element = pWindow;
+    root->name = GetElementName(pWindow);
+    nodeQueue.push(root);
+    containerClicked.push_back(GetElementName(pWindow)); // 将根结点所在页面加入已访问列表，避免死循环
+    int depth = 3;
+    while (depth--) {
+        std::vector<UITree*> newNodes; // 存储新一层的节点
+        while (!nodeQueue.empty()) {
+            UITree* crtNode = nodeQueue.front();
+            nodeQueue.pop();
+            if (!crtNode || !crtNode->element) continue;
+            // 获取当前结点的路径，并点击相应次数”返回“按钮回到根结点所在页面
+            std::vector<UITree*> nodeRoute = GetNodeRoute(root, crtNode);
+            for (int i = 0; i < nodeRoute.size(); i++) {
+                try {
+                    ClickContainer((BasicCmdArg){pAutomation, pWindow, nodeRoute[i]->element}, 
+                                   L"返回"); // 点击返回按钮返回上一层
+                    Sleep(1000); // 等待页面加载
+                } catch (...) {
+                    // 懒得鸟你
+                }
+            }
+            // 按照路径依次点击进入当前结点所在页面
+            bool reached = true;
+            for (int i = 0; i < nodeRoute.size(); i++) {
+                /*
+                ClickRect(pWindow, GetContainerRect((BasicCmdArg){pAutomation, pWindow, 
+                                                                  nodeRoute[i]->element}));
+                                                                  */
+                /*
+                try {
+                    ClickContainer((BasicCmdArg){pAutomation, pWindow, nodeRoute[i]->element}, 
+                               nodeRoute[i]->name.c_str());
+                } catch (WinOperationException &e) {
+                    reached = false;
+                    break;
+                }
+                    */
+                UITree* pageUITree = GetUITree(pAutomation, pWindow);
+                RECT targetRect = SearchForRect(pageUITree, nodeRoute[i]->name.c_str());
+                if (targetRect.left == targetRect.right || targetRect.top == targetRect.bottom) {
+                    reached = false;
+                    break; // 没有找到目标元素，无法进入下一层，跳过
+                }
+                ClickRect(pWindow, targetRect);
+                Sleep(1000); // 等待页面加载
+            }
+            if (!reached) continue; // 没有成功进入当前结点所在页面，跳过
+
+            std::vector<IUIAutomationElement*> elementsToClick;
+            UITree* pageUITree = GetUITree(pAutomation, pWindow);
+            DfsToClick(pAutomation, pWindow, containerClicked, pageUITree, elementsToClick);
+            for (IUIAutomationElement* child : elementsToClick) {
+                RECT rect = {0, 0, 0, 0};
+                try {
+                    rect = GetContainerRect((BasicCmdArg){pAutomation, pWindow, child});
+                } catch (...) {
+                    continue;
+                }
+                if (rect.left == rect.right || rect.top == rect.bottom) continue; // 跳过不可见元素
+                std::wstring containerName = GetElementName(child);
+                if (containerName.empty()) continue; // 跳过没有名称的元素
+                if (containerName == L"最小化 设置" || containerName == L"还原 设置" ||
+                    containerName == L"关闭 设置" || containerName == L"返回" || 
+                    containerName == L"最大化 设置") 
+                    continue; // 跳过标题栏按钮和返回按钮
+                bool containerAlreadyClicked = false;
+                for (int j = 0; j < containerClicked.size(); ++j) {
+                    if (containerClicked[j] == containerName) {
+                        containerAlreadyClicked = true;
+                        break;
+                    }
+                }
+                if (containerAlreadyClicked) continue; // 跳过已经访问过的容器，避免死循环
+                UITree* childNode = new UITree();
+                childNode->element = child;
+                childNode->name = containerName;
+                crtNode->children.push_back(childNode);
+                childNode->parent = crtNode; // 设置父结点指针
+                newNodes.push_back(childNode);
+            }
+            for (IUIAutomationElement* child : elementsToClick) {
+                std::wstring containerName = GetElementName(child);
+                // 将当前结点所在页面的容器加入已访问列表，避免死循环
+                if (!containerName.empty() && containerName != L"最小化 设置" && 
+                    containerName != L"还原 设置" && containerName != L"关闭 设置" && 
+                    containerName != L"返回" && containerName != L"最大化 设置") {
+                    containerClicked.push_back(containerName);
+                }
+            }
+        }
+        for (UITree* node : newNodes) nodeQueue.push(node); // 将新一层的节点加入 BFS 队列
+    }
+    return root;
 }

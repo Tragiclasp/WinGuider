@@ -9,6 +9,8 @@ namespace WinGuider::Core::WinOperation {
         IUIAutomationElement* element; // 当前结点元素
         std::vector<UITree*>  children; // 子结点列表
         int                   numElements; // 当前结点及其子孙元素总数
+        UITree*               parent; // 父结点指针
+        std::wstring          name; // 当前结点元素名称
     };
 }
 
@@ -59,6 +61,13 @@ namespace WinGuider::Core::WinOperation {
     void                               ClickRect(IUIAutomationElement* pWindow, RECT rect);
     UITree*                            GetUITree(IUIAutomation* pAutomation, 
 												 IUIAutomationElement* pElement);
+    // 获取从根节点到目标节点的路径
+    std::vector<UITree*>               GetNodeRoute(UITree* root, UITree* target);
+    std::wstring                       UITreeToJSON(UITree* node); // 将 UITree 转换为 JSON 字符串
+    // 搜索指定名称的元素并返回其矩形区域
+    RECT                               SearchForRect(UITree* root, const wchar_t* targetName);
+    std::vector<IUIAutomationElement*> SearchForElementsByName(UITree* root, 
+                                                               const wchar_t* targetName);
 }
 
 #endif // BASIC_FUNC_H

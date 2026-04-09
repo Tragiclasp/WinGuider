@@ -1,0 +1,409 @@
+
+{
+    "name":"设置",
+    "children":[
+    {
+        "name":"搜索框，查找设置",
+        "children":[]
+    },
+    
+    {
+        "name":"查找设置",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"用户个人资料照片",
+        "children":[]
+    },
+    
+    {
+        "name":"Peter Winchester",
+        "children":[]
+    },
+    
+    {
+        "name":"Wincsoft_PW@outlook.com",
+        "children":[]
+    },
+    
+    {
+        "name":"主页",
+        "children":[]
+    },
+    
+    {
+        "name":"系统",
+        "children":[]
+    },
+    
+    {
+        "name":"蓝牙和其他设备",
+        "children":[]
+    },
+    
+    {
+        "name":"网络和 Internet",
+        "children":[]
+    },
+    
+    {
+        "name":"个性化",
+        "children":[]
+    },
+    
+    {
+        "name":"应用",
+        "children":[]
+    },
+    
+    {
+        "name":"帐户",
+        "children":[]
+    },
+    
+    {
+        "name":"时间和语言",
+        "children":[]
+    },
+    
+    {
+        "name":"游戏",
+        "children":[]
+    },
+    
+    {
+        "name":"辅助功能",
+        "children":[]
+    },
+    
+    {
+        "name":"隐私和安全性",
+        "children":[]
+    },
+    
+    {
+        "name":"Windows 更新",
+        "children":[]
+    },
+    
+    {
+        "name":"主页",
+        "children":[]
+    },
+    
+    {
+        "name":"桌面预览",
+        "children":[]
+    },
+    
+    {
+        "name":"wzjLaptop",
+        "children":[]
+    },
+    
+    {
+        "name":"MateBook D 16",
+        "children":[]
+    },
+    
+    {
+        "name":"重命名",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"NWPU-WLAN",
+        "children":[]
+    },
+    
+    {
+        "name":"已连接，开放",
+        "children":[]
+    },
+    
+    {
+        "name":"Windows 更新",
+        "children":[]
+    },
+    
+    {
+        "name":"上次检查时间: 11 小时前",
+        "children":[]
+    },
+    
+    {
+        "name":"忙碌 ",
+        "children":[]
+    },
+    
+    {
+        "name":"推荐设置",
+        "children":[]
+    },
+    
+    {
+        "name":"最近使用的和常用的设置",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"将显示比例更改为 125% (推荐)",
+        "children":[]
+    },
+    
+    {
+        "name":"应用",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"安装的应用",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"屏幕",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"默认应用",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"蓝牙设备",
+        "children":[]
+    },
+    
+    {
+        "name":"管理、添加和删除设备",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"蓝牙",
+        "children":[]
+    },
+    
+    {
+        "name":"可发现为“WZJLAPTOP”",
+        "children":[]
+    },
+    
+    {
+        "name":"关",
+        "children":[]
+    },
+    
+    {
+        "name":"开",
+        "children":[]
+    },
+    
+    {
+        "name":"N400 Ultra",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"已连接",
+        "children":[]
+    },
+    
+    {
+        "name":"电池电量:, 60%",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"x",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"Wireless Controller",
+        "children":[]
+    },
+    
+    {
+        "name":"已配对",
+        "children":[]
+    },
+    
+    {
+        "name":"x",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"i12",
+        "children":[]
+    },
+    
+    {
+        "name":"已配对",
+        "children":[]
+    },
+    
+    {
+        "name":"连接",
+        "children":[]
+    },
+    
+    {
+        "name":"x",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"查看所有设备",
+        "children":[]
+    },
+    
+    {
+        "name":"添加设备",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"个性化设备",
+        "children":[]
+    },
+    
+    {
+        "name":"Windows 聚焦图标",
+        "children":[]
+    },
+    
+    {
+        "name":"MateBook theme, 1 个图像",
+        "children":[]
+    },
+    
+    {
+        "name":"捕获的动作, 4 个图像",
+        "children":[]
+    },
+    
+    {
+        "name":"Windows (深色), 1 个图像",
+        "children":[]
+    },
+    
+    {
+        "name":"流畅, 4 个图像",
+        "children":[]
+    },
+    
+    {
+        "name":"日出, 4 个图像",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    },
+    
+    {
+        "name":"垂直缩略图",
+        "children":[]
+    },
+    
+    {
+        "name":"垂直大幅增长",
+        "children":[]
+    },
+    
+    {
+        "name":"",
+        "children":[]
+    }]
+}
