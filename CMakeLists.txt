@@ -7,7 +7,7 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_PREFIX_PATH "D:\\Kits\\Qt\\6.10.1\\mingw_64")
 
-find_package(Qt6 COMPONENTS Core Gui Widgets Network REQUIRED)
+find_package(Qt6 COMPONENTS Core Gui Widgets Network Concurrent REQUIRED)
 
 # OpenSSL configuration
 # Try to find OpenSSL, with support for custom paths via environment variables
@@ -118,7 +118,7 @@ add_executable(WinGuider
         ${SOURCES}
 )
 target_link_libraries(WinGuider
-        Qt::Core Qt::Gui Qt::Widgets Qt::Network
+        Qt::Core Qt::Gui Qt::Widgets Qt::Network Qt::Concurrent
         OpenSSL::SSL OpenSSL::Crypto
 )
 
@@ -152,7 +152,7 @@ if (WIN32 AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
                 "${QT_INSTALL_PATH}/plugins/platforms/qwindows${DEBUG_SUFFIX}.dll"
                 "$<TARGET_FILE_DIR:${PROJECT_NAME}>/plugins/platforms/")
     endif ()
-    foreach (QT_LIB Core Gui Widgets Network)
+    foreach (QT_LIB Core Gui Widgets Network Concurrent)
         add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy
                 "${QT_INSTALL_PATH}/bin/Qt6${QT_LIB}${DEBUG_SUFFIX}.dll"

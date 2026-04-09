@@ -113,6 +113,7 @@ namespace WinGuider::Core::HttpService {
 		static HttpService *s_instance;
 		RequestId m_nextRequestId = 1;
 		QHash<QNetworkReply *, RequestId> m_pendingRequests;
+		QHash<QNetworkReply *, QByteArray> m_replyBuffers;
 	};
 } // namespace WinGuider::Core::HttpService
 

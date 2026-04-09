@@ -7,8 +7,9 @@
 #include <functional>
 
 namespace WinGuider::Core::HttpService::AIService {
-    const QString API_TOKEN = "pat_XTUQLUqq6GAmnrwreAxK8ZTwGWTGwGTr7tuPxG4lZSdy5PYqV8AdYCrIUKHWlCZx";
+    const QString API_TOKEN = "pat_inF9vhDILYifBcoFFOnzTv2clsUFaapjpQB9354fOAxiDaIAvHGzyguU9iOhmSqO";
     const QString API_URL = "https://api.coze.cn";
+    const QString DEFAULT_BOT_ID = "7599715890418352143";
 
     // 创建会话（同步）。传入完整的请求 body（参照 API 文档）。
     WinGuider::Core::HttpService::HttpResponse createConversationSync(const QString &bot_id, const QString &name, int timeoutMs = 30000);
