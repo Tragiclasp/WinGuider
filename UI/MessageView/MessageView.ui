@@ -1,49 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>WinGuider::MessageView</class>
- <widget class="QWidget" name="WinGuider::MessageView">
+ <class>MessageView</class>
+ <widget class="QWidget" name="MessageView">
   <property name="geometry">
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>501</width>
-    <height>440</height>
+    <width>640</width>
+    <height>120</height>
    </rect>
   </property>
-  <property name="windowTitle">
-   <string>MessageView</string>
-  </property>
-  <layout class="QVBoxLayout" name="verticalLayout">
-   <item>
-    <widget class="QLabel" name="titleLabel">
-     <property name="sizePolicy">
-      <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
-       <horstretch>0</horstretch>
-       <verstretch>0</verstretch>
-      </sizepolicy>
-     </property>
-     <property name="text">
-      <string>No conversation</string>
-     </property>
-     <property name="alignment">
-      <set>Qt::AlignmentFlag::AlignCenter</set>
-     </property>
-    </widget>
-   </item>
-   <item>
-    <widget class="QListView" name="messageListView">
-     <property name="isWrapping" stdset="0">
-      <bool>false</bool>
-     </property>
-     <property name="resizeMode">
-      <enum>QListView::ResizeMode::Fixed</enum>
-     </property>
-     <property name="itemAlignment">
-      <set>Qt::AlignmentFlag::AlignLeading</set>
-     </property>
-    </widget>
-   </item>
-  </layout>
  </widget>
  <resources/>
  <connections/>

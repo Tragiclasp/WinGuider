@@ -1,51 +1,29 @@
-//
-// Created by homat on 2026/1/25.
-//
-
 #ifndef WINGUIDER_MESSAGEVIEW_H
 #define WINGUIDER_MESSAGEVIEW_H
 
 #include <QWidget>
-#include <QStringListModel>
 
-namespace WinGuider {
-    QT_BEGIN_NAMESPACE
+class QLabel;
 
-    namespace Ui {
-        class MessageView;
-    }
+class MessageView : public QWidget {
+    Q_OBJECT
 
-    QT_END_NAMESPACE
-
-    class MessageView : public QWidget {
-        Q_OBJECT
-
-    public:
-        explicit MessageView(QWidget *parent = nullptr);
-
-        ~MessageView() override;
-
-    private:
-        Ui::MessageView *ui;
-
-    private:
-        QStringListModel *model;
-        bool isStreaming;
-
-        QString m_currentStreamingBuffer;  // 用于拼接 message.delta
-
-    public:
-        void clearCurrentConversation();
-        void changeCurrentConversation(const QString &name);
-        void displaySelfMessage(const QString &text);
-        void startDisplayStreamingText();
-        void displayStreamingDelta(const QString &delta);
-        void displayTime(qint64 time);
-        void showFailedInfo(const QString &text);
-        void showSuccessInfo(const QString &text);
-        void endDisplayStreamingText();
-        void applyTheme();
+public:
+    enum class Role {
+        Assistant,
+        User,
+        System
     };
-} // WinGuider
 
-#endif //WINGUIDER_MESSAGEVIEW_H
+    explicit MessageView(Role role, const QString &text, QWidget *parent = nullptr);
+
+    void setText(const QString &text);
+    [[nodiscard]] QString text() const;
+
+private:
+    Role m_role;
+    QLabel *m_titleLabel = nullptr;
+    QLabel *m_contentLabel = nullptr;
+};
+
+#endif // WINGUIDER_MESSAGEVIEW_H

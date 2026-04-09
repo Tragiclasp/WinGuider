@@ -3,63 +3,84 @@
 
 #include <QWidget>
 
-#include "HttpService/AIService.h"
+#include "MessageView.h"
 
-namespace WinGuider {
-    QT_BEGIN_NAMESPACE
+class OperationArea;
+class QCheckBox;
+class QFrame;
+class QTextEdit;
+class QPushButton;
+class QPropertyAnimation;
+class QResizeEvent;
+class QScrollArea;
+class QTimer;
+class QVBoxLayout;
 
-    namespace Ui {
-        class ChatArea;
-    }
+class ChatArea : public QWidget {
+    Q_OBJECT
 
-    QT_END_NAMESPACE
-
-    class ChatArea : public QWidget {
-        Q_OBJECT
-
-    public:
-        explicit ChatArea(QWidget *parent = nullptr);
-
-        ~ChatArea() override;
-
-    signals:
-        void chatEventReceived(const QString &event, const QJsonObject &data);
-        void chatChunkReceived(const QByteArray &chunk);
-        void chatComplete(const WinGuider::Core::HttpService::HttpResponse &resp);
-        void userAttentionRequired(const QString &title, const QString &message);
-
-    private slots:
-        void onSendMessage();
-        void onChatEventReceived(const QString &event, const QJsonObject &data);
-        void onChatChunkReceived(const QByteArray &chunk);
-        void onChatComplete(const WinGuider::Core::HttpService::HttpResponse &resp);
-    public slots:
-        void setTextFieldEnabled(bool enabled);
-        void setConversation(const QString &name, const QString &id);
-
-    private:
-        void connectEvent();
-        void applyTheme();
-        void startChatRequest(const QString &message, const QString &uuid);
-        void resetRequestState(bool clearPendingMessage);
-        QString appendWaitingUserMessage(const QString &content);
-        QString takeWaitingUserMessage(const QString &uuid);
-
-    private:
-        Ui::ChatArea *ui;
-        QMap<QString, QString> m_waitingUserMessages;
-
-        QString m_conversationId;
-        const QString m_botId;
-        const QString m_userId;
-        QString m_pendingMessage;
-        QString m_pendingUuid;
-
-        bool isConversationAvailable;
-        bool m_waitingForChatCreated = false;
-        bool m_errorReportedForCurrentRequest = false;
-        int m_retryCount = 0;
+public:
+    enum class Mode {
+        Chat,
+        Operate
     };
-} // WinGuider
 
-#endif //WINGUIDER_CHATAREA_H
+    explicit ChatArea(QWidget *parent = nullptr);
+
+    void setConversation(const QString &conversationId, const QString &conversationName);
+    void setSessionSettings(const QString &botId, const QString &userId);
+    void addSystemMessage(const QString &text);
+
+    [[nodiscard]] QString botId() const;
+    [[nodiscard]] QString userId() const;
+
+private slots:
+    void sendCurrentMessage();
+    void flushPendingStreamText();
+
+private:
+    void setMode(Mode mode);
+    void setChatBusy(bool busy);
+    void clearMessages();
+    void addWelcomeMessage();
+    MessageView *appendMessage(MessageView::Role role, const QString &text);
+    void loadConversationHistory();
+    void startChatRequest(const QString &text);
+    void applyAssistantResponseContent(const QString &rawText, bool activateCommands);
+    void toggleOperationOverlay(bool visible, bool animated = true);
+    void updateOperationOverlayGeometry(bool visible);
+    void scrollToBottom();
+
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+
+    QScrollArea *m_messageScrollArea = nullptr;
+    QWidget *m_messageContainer = nullptr;
+    QVBoxLayout *m_messagesLayout = nullptr;
+    QTextEdit *m_inputEdit = nullptr;
+    QPushButton *m_sendButton = nullptr;
+    QPushButton *m_operateModeButton = nullptr;
+    QCheckBox *m_autoExecuteCheckBox = nullptr;
+    QPushButton *m_closeOperateButton = nullptr;
+    QFrame *m_inputCard = nullptr;
+    QFrame *m_operationOverlay = nullptr;
+    QPropertyAnimation *m_overlayAnimation = nullptr;
+    OperationArea *m_operationArea = nullptr;
+    MessageView *m_pendingAssistantMessage = nullptr;
+    QTimer *m_streamFlushTimer = nullptr;
+    QTimer *m_thinkingTimer = nullptr;
+
+    QString m_conversationId;
+    QString m_conversationName;
+    QString m_botId;
+    QString m_userId;
+    QString m_streamedReply;
+    QString m_pendingUiDelta;
+    QString m_lastAppliedCommandScript;
+    int m_thinkingDotCount = 0;
+    Mode m_mode = Mode::Chat;
+    bool m_operationOverlayVisible = false;
+    bool m_isChatBusy = false;
+};
+
+#endif // WINGUIDER_CHATAREA_H

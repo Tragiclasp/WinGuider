@@ -1,282 +1,316 @@
-//
-// Created by homat on 2026/1/13.
-//
-
-// You may need to build the project (run Qt uic code generator) to get "ui_MainWindow.h" resolved
-
 #include "MainWindow.h"
 
-#include <QComboBox>
+#include <QDateTime>
+#include <QEasingCurve>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QFrame>
+#include <QHBoxLayout>
 #include <QInputDialog>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
 #include <QMessageBox>
-#include <QStatusBar>
+#include <QPropertyAnimation>
+#include <QPushButton>
+#include <QSettings>
+#include <QSplitter>
+#include <QVBoxLayout>
 
+#include "ChatArea.h"
 #include "ConversationManager.h"
-#include "ui_MainWindow.h"
-#include "../../Theme/Header/ThemeManager.h"
+#include "HttpService/AIService.h"
 
-namespace WinGuider {
-    MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWindow) {
-        ui->setupUi(this);
-        connectEvent();
-        updateConversations();
-        applyTheme();
+namespace {
+    QString makeDefaultConversationName() {
+        return QObject::tr("Conversation %1").arg(QDateTime::currentDateTime().toString(QStringLiteral("MM-dd hh:mm")));
+    }
+}
+
+MainWindow::MainWindow(QWidget *parent)
+    : QMainWindow(parent) {
+    setupUi();
+    loadSettings();
+    refreshConversationList();
+}
+
+void MainWindow::showSettingsDialog() {
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Connection Settings"));
+
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *descriptionLabel = new QLabel(
+        tr("Set the agent identifiers used by the HTTP core module. The Bot ID is required before creating a new conversation."),
+        &dialog);
+    descriptionLabel->setWordWrap(true);
+    layout->addWidget(descriptionLabel);
+
+    QSettings settings(QStringLiteral("WinGuider"), QStringLiteral("WinGuider"));
+
+    auto *formLayout = new QFormLayout();
+    auto *botIdEdit = new QLineEdit(
+        settings.value(
+            QStringLiteral("botId"),
+            WinGuider::Core::HttpService::AIService::DEFAULT_BOT_ID).toString(),
+        &dialog);
+    botIdEdit->setPlaceholderText(tr("Required for AI requests"));
+    auto *userIdEdit = new QLineEdit(settings.value(QStringLiteral("userId"), QStringLiteral("desktop-user")).toString(), &dialog);
+    userIdEdit->setPlaceholderText(tr("Optional desktop user label"));
+
+    formLayout->addRow(tr("Bot ID"), botIdEdit);
+    formLayout->addRow(tr("User ID"), userIdEdit);
+    layout->addLayout(formLayout);
+
+    auto *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttonBox);
+
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
     }
 
-    MainWindow::~MainWindow() {
-        delete ui;
-    }
-    
-    void MainWindow::applyTheme() {
-        const auto &themeManager = ThemeManager::instance();
-        const auto &theme = themeManager.getCurrentTheme();
-        const auto &c = theme.colors;
-        const auto &m = theme.metrics;
-        
-        // Apply main window style
-        const QString mainWindowStyle = QString(
-            "QMainWindow { "
-            "  background-color: %1; "
-            "} "
-            "QMenuBar { "
-            "  background-color: %2; "
-            "  color: %3; "
-            "  border-bottom: %4px solid %5; "
-            "} "
-            "QMenuBar::item { "
-            "  background: transparent; "
-            "  padding: %6px %7px; "
-            "} "
-            "QMenuBar::item:selected { "
-            "  background: %8; "
-            "} "
-            "QMenuBar::item:pressed { "
-            "  background: %9; "
-            "} "
-            "QStatusBar { "
-            "  background-color: %2; "
-            "  color: %3; "
-            "  border-top: %4px solid %5; "
-            "} "
-            "QPushButton { "
-            "  background-color: %10; "
-            "  border: %4px solid %11; "
-            "  border-radius: %12px; "
-            "  padding: %13px %14px; "
-            "  color: %3; "
-            "  font-size: %15px; "
-            "  font-weight: normal; "
-            "} "
-            "QPushButton:hover { "
-            "  background-color: %16; "
-            "} "
-            "QPushButton:pressed { "
-            "  background-color: %17; "
-            "} "
-            "QToolButton { "
-            "  background-color: %10; "
-            "  border: %4px solid %11; "
-            "  border-radius: %12px; "
-            "  padding: %13px; "
-            "  color: %3; "
-            "  font-size: %15px; "
-            "} "
-            "QToolButton:hover { "
-            "  background-color: %16; "
-            "} "
-            "QToolButton:pressed { "
-            "  background-color: %17; "
-            "} "
-            "QComboBox { "
-            "  background-color: %18; "
-            "  border: %4px solid %11; "
-            "  border-radius: %12px; "
-            "  padding: %13px %14px; "
-            "  color: %3; "
-            "  font-size: %15px; "
-            "} "
-            "QComboBox:hover { "
-            "  background-color: %16; "
-            "} "
-            "QComboBox::drop-down { "
-            "  border: none; "
-            "} "
-            "QComboBox::down-arrow { "
-            "  image: none; "
-            "} "
-            "QFrame { "
-            "  background: %18; "
-            "  border-radius: %19px; "
-            "  border: %4px solid %11; "
-            "  padding: %20px; "
-            "}"
-        ).arg(c.background.name())          // QMainWindow background
-         .arg(c.surface.name())             // Menu bar & status bar background
-         .arg(c.textPrimary.name())         // Text color
-         .arg(m.borderWidth)                // Border width
-         .arg(c.border.name())              // Border color
-         .arg(m.paddingSmall).arg(m.paddingMedium)  // Menu item padding
-         .arg(c.surfaceDark.name())         // Menu item selected
-         .arg(c.background.name())          // Menu item pressed
-         .arg(c.surfaceLight.name())        // Button background
-         .arg(c.border.name())              // Button border
-         .arg(m.borderRadius)               // Border radius
-         .arg(m.paddingSmall).arg(m.paddingMedium)  // Button padding
-         .arg(m.fontSize)                   // Font size
-         .arg(c.surfaceDark.name())         // Button hover
-         .arg(c.background.name())          // Button pressed
-         .arg(c.surface.name())             // Combo box background
-         .arg(m.borderRadiusLarge)          // Large border radius
-         .arg(m.paddingMedium);             // Frame padding
-        
-        setStyleSheet(mainWindowStyle);
-        
-        // 应用特定组件的样式
-        ui->newConversationButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Primary"));
-        ui->deleteConversationButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Secondary"));
-        ui->conversationSelect->setStyleSheet(themeManager.generateStyleSheet("QComboBox"));
-        
-        // 为左侧按钮设置主题样式
-        ui->ChatButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Primary"));
-        ui->OperButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Primary"));
-        ui->PetButton->setStyleSheet(themeManager.generateStyleSheet("QPushButton_Secondary"));
+    settings.setValue(QStringLiteral("botId"), botIdEdit->text().trimmed());
+    settings.setValue(QStringLiteral("userId"), userIdEdit->text().trimmed());
+    loadSettings();
+}
+
+void MainWindow::toggleSidebar() {
+    if (m_sidebarFrame == nullptr || m_sidebarAnimation == nullptr) {
+        return;
     }
 
-    void MainWindow::connectEvent() {
-        connect(this, &MainWindow::conversationChanged, this, &MainWindow::onConversationChanged);
+    m_sidebarAnimation->stop();
 
-        connect(ui->newConversationButton, &QPushButton::clicked, this, &MainWindow::onNewConversation);
-        connect(ui->deleteConversationButton, &QPushButton::clicked, this, &MainWindow::onDeleteConversation);
-        connect(ui->conversationSelect, &QComboBox::currentIndexChanged, this, &MainWindow::onConversationChanged);
-        
-        connect(ui->ChatButton, &QPushButton::clicked, this, [&]{
-            qDebug() << "ChatButton clicked";
-            ui->stackedWidget->setCurrentIndex(0);
-            ui->ChatButton->setText(tr("Chat") + '(' + tr("Current") + ')');
-            ui->OperButton->setText(tr("Operation") );
-        });
-        connect(ui->OperButton, &QPushButton::clicked, this, [&]{
-            qDebug() << "OperButton clicked";
-            ui->stackedWidget->setCurrentIndex(1);
-            ui->ChatButton->setText(tr("Chat"));
-            ui->OperButton->setText(tr("Operation") + '(' + tr("Current") + ')');
-        });
+    const bool willShow = !m_isSidebarVisible;
+    m_isSidebarVisible = willShow;
+    m_toggleSidebarButton->setText(willShow ? tr("Hide History") : tr("Show History"));
 
-        connect(this, &MainWindow::textFieldAvailableChanged, ui->chatArea, &ChatArea::setTextFieldEnabled);
-        connect(this, &MainWindow::textFieldAvailableChanged, ui->operationArea, &OperationArea::setTextFieldEnabled);
-        connect(this, &MainWindow::currentConversationChanged, ui->chatArea, &ChatArea::setConversation);
-        connect(this, &MainWindow::currentConversationChanged, ui->operationArea, &OperationArea::setConversation);
-        connect(ui->chatArea, &ChatArea::userAttentionRequired, this, &MainWindow::showUserActionRequiredDialog);
-        connect(ui->operationArea, &OperationArea::userAttentionRequired, this, &MainWindow::showUserActionRequiredDialog);
+    if (willShow) {
+        m_sidebarFrame->show();
+        m_sidebarAnimation->setStartValue(0);
+        m_sidebarAnimation->setEndValue(m_sidebarExpandedWidth);
+    } else {
+        m_sidebarExpandedWidth = qMax(240, m_sidebarFrame->width());
+        m_sidebarAnimation->setStartValue(m_sidebarFrame->width());
+        m_sidebarAnimation->setEndValue(0);
     }
 
-    void MainWindow::updateConversations() {
-        const auto &manager = WinGuider::Core::ConversationManager::ConversationManager::instance();
-        const auto conversations = manager.getConversations();
+    m_sidebarAnimation->start();
+}
 
-        ui->conversationSelect->clear();
-
-        if (conversations.isEmpty()) {
-            emit textFieldAvailableChanged(false);
-            ui->conversationSelect->addItem(tr("No Conversation"), "");
-            ui->conversationSelect->setCurrentIndex(0);
-        } else {
-            emit textFieldAvailableChanged(true);
-            for (const auto &[id, name] : conversations) {
-                ui->conversationSelect->addItem(name, id);
-            }
-        }
-    }
-
-    
-    void MainWindow::showUserActionRequiredDialog(const QString &title, const QString &message) {
-        statusBar()->showMessage(message, 8000);
-
-        const QString normalized = message.toLower();
-        if (normalized.contains("token") || normalized.contains("auth") || normalized.contains("permission")
-            || normalized.contains("ssl") || normalized.contains(QStringLiteral("配置")) || normalized.contains(QStringLiteral("权限"))) {
-            QMessageBox::critical(this, title, message);
-        } else {
-            QMessageBox::warning(this, title, message);
-        }
-    }
-
-    void MainWindow::onNewConversation() {
-        bool ok;
-        const QString name = QInputDialog::getText(this, tr("New Conversation"), tr("Enter conversation name:"), QLineEdit::Normal, "", &ok);
-        if (!ok || name.isEmpty()) return;
-
-        auto &manager = WinGuider::Core::ConversationManager::ConversationManager::instance();
-        const auto result = manager.createConversation(m_botId, name);
-        statusBar()->showMessage(result.message, 5000);
-
-        if (!result.success) {
-            if (result.dialogRecommended) {
-                showUserActionRequiredDialog(tr("Create Conversation Failed"), result.message);
-            }
+void MainWindow::createConversation() {
+    if (m_chatArea->botId().trimmed().isEmpty()) {
+        showSettingsDialog();
+        if (m_chatArea->botId().trimmed().isEmpty()) {
+            QMessageBox::information(this, tr("Bot ID Required"), tr("Please set the Bot ID before creating a conversation."));
             return;
         }
-
-        const QString c_id = result.conversation.id;
-
-        // 重新加载会话列表并选中新创建的会话
-        updateConversations();
-        if (const int index = ui->conversationSelect->findData(c_id); index >= 0) {
-            ui->conversationSelect->blockSignals(true);
-            ui->conversationSelect->setCurrentIndex(index);
-            ui->conversationSelect->blockSignals(false);
-        }
     }
-    void MainWindow::onConversationChanged(const int index) {
-        const QString convId = ui->conversationSelect->itemData(index).toString();
-        // 避免无数据的索引触发处理
-        if (index < 0 || convId.isEmpty()) {
-            m_conversationId.clear();
-            emit textFieldAvailableChanged(false);
-            return;
-        }
 
-        const auto &manager = WinGuider::Core::ConversationManager::ConversationManager::instance();
+    bool accepted = false;
+    const QString conversationName = QInputDialog::getText(
+        this,
+        tr("Create Conversation"),
+        tr("Conversation name"),
+        QLineEdit::Normal,
+        makeDefaultConversationName(),
+        &accepted).trimmed();
 
-        if (const auto [id, name] = manager.getConversationById(convId); !id.isEmpty()) {
-            m_conversationId = id;
-            emit textFieldAvailableChanged(true);
-            emit currentConversationChanged(name, m_conversationId);
-            qDebug() << "Selected conversation:" << name << "(" << id << ")";
-        }
+    if (!accepted) {
+        return;
     }
-    void MainWindow::onDeleteConversation() {
-        const int currentIndex = ui->conversationSelect->currentIndex();
-        if (currentIndex < 0) {
-            QMessageBox::information(this, tr("Delete Conversation"), tr("No conversation selected to delete."));
-            return;
-        }
 
-        const QString convId = ui->conversationSelect->itemData(currentIndex).toString();
-        const QString convName = ui->conversationSelect->itemText(currentIndex);
+    const auto result = WinGuider::Core::ConversationManager::ConversationManager::instance().createConversation(
+        m_chatArea->botId(),
+        conversationName);
 
-        const int ret = QMessageBox::question(
+    if (!result.success) {
+        QMessageBox::warning(this, tr("Conversation Error"), result.message.isEmpty() ? tr("Unable to create the conversation.") : result.message);
+        return;
+    }
+
+    refreshConversationList(result.conversation.id);
+    m_chatArea->addSystemMessage(result.message);
+}
+
+void MainWindow::deleteCurrentConversation() {
+    QListWidgetItem *item = m_conversationList->currentItem();
+    if (item == nullptr) {
+        return;
+    }
+
+    const QString conversationId = item->data(Qt::UserRole).toString();
+    const QString conversationName = item->text();
+    if (QMessageBox::question(
             this,
             tr("Delete Conversation"),
-            QString(tr("Are you sure you want to delete the conversation") + " '%1'?").arg(convName),
-            QMessageBox::Yes | QMessageBox::No
-        );
+            tr("Delete \"%1\" from the conversation history?").arg(conversationName)) != QMessageBox::Yes) {
+        return;
+    }
 
-        if (ret == QMessageBox::Yes) {
-            auto &manager = WinGuider::Core::ConversationManager::ConversationManager::instance();
-            const auto result = manager.deleteConversation(convId);
-            statusBar()->showMessage(result.message, 5000);
+    const auto result = WinGuider::Core::ConversationManager::ConversationManager::instance().deleteConversation(conversationId);
+    if (!result.success) {
+        QMessageBox::warning(this, tr("Delete Failed"), result.message.isEmpty() ? tr("Unable to delete the selected conversation.") : result.message);
+        return;
+    }
 
-            if (!result.success) {
-                if (result.dialogRecommended) {
-                    showUserActionRequiredDialog(tr("Delete Conversation Failed"), result.message);
-                }
-                return;
-            }
+    refreshConversationList();
+    m_chatArea->addSystemMessage(result.message);
+}
 
-            // 重新加载会话
-            updateConversations();
+void MainWindow::activateConversation(QListWidgetItem *item) {
+    if (item == nullptr) {
+        updateHeaderTitle(QString());
+        m_chatArea->setConversation(QString(), QString());
+        return;
+    }
+
+    const QString conversationId = item->data(Qt::UserRole).toString();
+    const QString conversationName = item->text();
+    updateHeaderTitle(conversationName);
+    m_chatArea->setConversation(conversationId, conversationName);
+}
+
+void MainWindow::setupUi() {
+    resize(1280, 820);
+    setWindowTitle(tr("WinGuider"));
+
+    auto *central = new QWidget(this);
+    setCentralWidget(central);
+
+    auto *rootLayout = new QVBoxLayout(central);
+    rootLayout->setContentsMargins(16, 16, 16, 16);
+    rootLayout->setSpacing(12);
+
+    auto *headerFrame = new QFrame(central);
+    headerFrame->setObjectName(QStringLiteral("panelFrame"));
+    auto *headerLayout = new QHBoxLayout(headerFrame);
+    headerLayout->setContentsMargins(12, 10, 12, 10);
+
+    auto *settingsButton = new QPushButton(tr("Settings"), headerFrame);
+    connect(settingsButton, &QPushButton::clicked, this, &MainWindow::showSettingsDialog);
+    headerLayout->addWidget(settingsButton, 0, Qt::AlignLeft);
+
+    m_titleLabel = new QLabel(tr("No Conversation"), headerFrame);
+    m_titleLabel->setAlignment(Qt::AlignCenter);
+    m_titleLabel->setStyleSheet(QStringLiteral("font-size: 14pt; font-weight: 600;"));
+    headerLayout->addWidget(m_titleLabel, 1);
+
+    m_toggleSidebarButton = new QPushButton(tr("Hide History"), headerFrame);
+    connect(m_toggleSidebarButton, &QPushButton::clicked, this, &MainWindow::toggleSidebar);
+    headerLayout->addWidget(m_toggleSidebarButton, 0, Qt::AlignRight);
+
+    rootLayout->addWidget(headerFrame);
+
+    auto *splitter = new QSplitter(Qt::Horizontal, central);
+    rootLayout->addWidget(splitter, 1);
+
+    m_chatArea = new ChatArea(splitter);
+    splitter->addWidget(m_chatArea);
+
+    m_sidebarFrame = new QFrame(splitter);
+    m_sidebarFrame->setObjectName(QStringLiteral("panelFrame"));
+    m_sidebarFrame->setMinimumWidth(0);
+    m_sidebarFrame->setMaximumWidth(m_sidebarExpandedWidth);
+    auto *sidebarLayout = new QVBoxLayout(m_sidebarFrame);
+    sidebarLayout->setContentsMargins(12, 12, 12, 12);
+    sidebarLayout->setSpacing(10);
+
+    auto *sidebarHeaderLayout = new QHBoxLayout();
+    auto *historyLabel = new QLabel(tr("Conversation History"), m_sidebarFrame);
+    historyLabel->setStyleSheet(QStringLiteral("font-weight: 600;"));
+    sidebarHeaderLayout->addWidget(historyLabel);
+    sidebarHeaderLayout->addStretch();
+
+    auto *newConversationButton = new QPushButton(tr("New"), m_sidebarFrame);
+    newConversationButton->setObjectName(QStringLiteral("primaryButton"));
+    connect(newConversationButton, &QPushButton::clicked, this, &MainWindow::createConversation);
+    sidebarHeaderLayout->addWidget(newConversationButton);
+
+    auto *deleteConversationButton = new QPushButton(tr("Delete"), m_sidebarFrame);
+    connect(deleteConversationButton, &QPushButton::clicked, this, &MainWindow::deleteCurrentConversation);
+    sidebarHeaderLayout->addWidget(deleteConversationButton);
+
+    sidebarLayout->addLayout(sidebarHeaderLayout);
+
+    m_conversationList = new QListWidget(m_sidebarFrame);
+    connect(m_conversationList, &QListWidget::itemClicked, this, &MainWindow::activateConversation);
+    sidebarLayout->addWidget(m_conversationList, 1);
+
+    auto *sidebarHint = new QLabel(tr("The list is loaded from the local conversation manager and synced with the remote AI service when possible."), m_sidebarFrame);
+    sidebarHint->setWordWrap(true);
+    sidebarHint->setObjectName(QStringLiteral("secondaryLabel"));
+    sidebarLayout->addWidget(sidebarHint);
+
+    splitter->addWidget(m_sidebarFrame);
+    splitter->setStretchFactor(0, 4);
+    splitter->setStretchFactor(1, 1);
+    splitter->setSizes({920, m_sidebarExpandedWidth});
+
+    m_sidebarAnimation = new QPropertyAnimation(m_sidebarFrame, "maximumWidth", this);
+    m_sidebarAnimation->setDuration(220);
+    m_sidebarAnimation->setEasingCurve(QEasingCurve::InOutCubic);
+    connect(m_sidebarAnimation, &QPropertyAnimation::finished, this, [this]() {
+        if (m_sidebarFrame == nullptr) {
+            return;
+        }
+
+        if (!m_isSidebarVisible) {
+            m_sidebarFrame->hide();
+        } else {
+            m_sidebarFrame->setMaximumWidth(m_sidebarExpandedWidth);
+        }
+    });
+}
+
+void MainWindow::loadSettings() {
+    QSettings settings(QStringLiteral("WinGuider"), QStringLiteral("WinGuider"));
+    const QString botId = settings.value(
+        QStringLiteral("botId"),
+        WinGuider::Core::HttpService::AIService::DEFAULT_BOT_ID).toString().trimmed();
+    const QString userId = settings.value(QStringLiteral("userId"), QStringLiteral("desktop-user")).toString().trimmed();
+    m_chatArea->setSessionSettings(botId, userId);
+}
+
+void MainWindow::refreshConversationList(const QString &preferredConversationId) {
+    using WinGuider::Core::ConversationManager::Conversation;
+    using WinGuider::Core::ConversationManager::ConversationManager;
+
+    m_conversationList->clear();
+
+    const QVector<Conversation> conversations = ConversationManager::instance().getConversations();
+    for (const Conversation &conversation : conversations) {
+        auto *item = new QListWidgetItem(conversation.name, m_conversationList);
+        item->setData(Qt::UserRole, conversation.id);
+        item->setToolTip(conversation.id);
+    }
+
+    if (m_conversationList->count() == 0) {
+        updateHeaderTitle(QString());
+        m_chatArea->setConversation(QString(), QString());
+        m_chatArea->addSystemMessage(tr("Open Settings to configure the Bot ID, then create a conversation to start using the desktop assistant."));
+        return;
+    }
+
+    QListWidgetItem *itemToActivate = nullptr;
+    for (int row = 0; row < m_conversationList->count(); ++row) {
+        QListWidgetItem *item = m_conversationList->item(row);
+        if (!preferredConversationId.isEmpty() && item->data(Qt::UserRole).toString() == preferredConversationId) {
+            itemToActivate = item;
+            break;
         }
     }
 
-} // WinGuider
+    if (itemToActivate == nullptr) {
+        itemToActivate = m_conversationList->item(0);
+    }
+
+    m_conversationList->setCurrentItem(itemToActivate);
+    activateConversation(itemToActivate);
+}
+
+void MainWindow::updateHeaderTitle(const QString &conversationName) {
+    m_titleLabel->setText(conversationName.isEmpty() ? tr("No Conversation") : conversationName);
+}

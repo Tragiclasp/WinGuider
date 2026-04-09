@@ -353,12 +353,17 @@ namespace WinGuider::Core::HttpService {
         t->setSingleShot(true);
         QObject::connect(t, &QTimer::timeout, reply, [reply]() { reply->abort(); });
         QObject::connect(reply, &QNetworkReply::finished, t, &QTimer::stop);
-        // 支持流式读取：将 reply 的 readyRead 事件按 request id 分发
-        QObject::connect(reply, &QNetworkReply::readyRead, [this, reply, id] {
-            if (const QByteArray chunk = reply->readAll(); !chunk.isEmpty())
-                emit rawReplyReady(id, chunk);
+        // 支持流式读取：将 reply 的 readyRead 事件按 request id 分发，并保留原始响应供 finished 回调使用
+        QObject::connect(reply, &QNetworkReply::readyRead, this, [this, reply, id] {
+            const QByteArray chunk = reply->readAll();
+            if (chunk.isEmpty()) {
+                return;
+            }
+
+            m_replyBuffers[reply].append(chunk);
+            emit rawReplyReady(id, chunk);
         });
-        t->start(timeoutMs);  // 修复：启动定时器
+        t->start(timeoutMs);
         return id;
     }
 
@@ -394,7 +399,9 @@ namespace WinGuider::Core::HttpService {
 
     void HttpService::onReplyFinished(QNetworkReply *reply) {
         if (!reply) return;
-        HttpResponse resp = buildResponse(reply);
+
+        const QByteArray bufferedData = m_replyBuffers.take(reply);
+        HttpResponse resp = buildResponse(reply, bufferedData);
 
         // 仅对异步请求发出带 id 的信号
         if (const auto it = m_pendingRequests.find(reply); it != m_pendingRequests.end()) {

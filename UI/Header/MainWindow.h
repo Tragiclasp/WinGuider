@@ -1,52 +1,44 @@
-//
-// Created by homat on 2026/1/13.
-//
-
-#ifndef WINGUIDER_MAIN_WINDOW_H
-#define WINGUIDER_MAIN_WINDOW_H
+#ifndef WINGUIDER_MAINWINDOW_H
+#define WINGUIDER_MAINWINDOW_H
 
 #include <QMainWindow>
 
-namespace WinGuider {
-    QT_BEGIN_NAMESPACE
+class ChatArea;
+class QLabel;
+class QListWidget;
+class QListWidgetItem;
+class QPushButton;
+class QFrame;
+class QPropertyAnimation;
 
-    namespace Ui {
-        class MainWindow;
-    }
+class MainWindow : public QMainWindow {
+    Q_OBJECT
 
-    QT_END_NAMESPACE
+public:
+    explicit MainWindow(QWidget *parent = nullptr);
+    ~MainWindow() override = default;
 
-    class MainWindow final : public QMainWindow {
-        Q_OBJECT
+private slots:
+    void showSettingsDialog();
+    void toggleSidebar();
+    void createConversation();
+    void deleteCurrentConversation();
+    void activateConversation(QListWidgetItem *item);
 
-    public:
-        explicit MainWindow(QWidget *parent = nullptr);
+private:
+    void setupUi();
+    void loadSettings();
+    void refreshConversationList(const QString &preferredConversationId = QString());
+    void updateHeaderTitle(const QString &conversationName);
 
-        ~MainWindow() override;
+    ChatArea *m_chatArea = nullptr;
+    QLabel *m_titleLabel = nullptr;
+    QListWidget *m_conversationList = nullptr;
+    QFrame *m_sidebarFrame = nullptr;
+    QPushButton *m_toggleSidebarButton = nullptr;
+    QPropertyAnimation *m_sidebarAnimation = nullptr;
+    int m_sidebarExpandedWidth = 300;
+    bool m_isSidebarVisible = true;
+};
 
-    signals:
-        void conversationChanged(int index);
-        void textFieldAvailableChanged(bool available);
-        void currentConversationChanged(const QString &name, const QString &id);
-
-    private slots:
-        void onNewConversation();
-        void onConversationChanged(int index);
-        void onDeleteConversation();
-        void showUserActionRequiredDialog(const QString &title, const QString &message);
-
-    private:
-        void applyTheme();
-        void connectEvent();
-        void updateConversations();
-
-    private:
-        Ui::MainWindow *ui;
-
-        QString m_conversationId;
-        const QString m_botId;
-        const QString m_userId;
-    };
-} // WinGuider
-
-#endif //WINGUIDER_MAIN_WINDOW_H
+#endif // WINGUIDER_MAINWINDOW_H
